@@ -88,7 +88,7 @@ docs/RUNBOOK.md                 full rules the Claude.ai tasks follow
 ## One-time setup (Mannveer)
 
 1. GitHub → this repo → **Settings → Secrets and variables → Actions → New repository secret**
-   - `SUPABASE_SERVICE_ROLE_KEY` = Supabase → project *surrey-dashboard* → Project Settings → API → `service_role` key.
+   - `SUPABASE_SERVICE_ROLE_KEY` = Supabase → project *surrey-dashboard* → Project Settings → **API Keys** → **Secret keys** → `default` (starts with `sb_secret_`). The legacy `service_role` key also works.
    That is the only secret needed. (Optional: `ZOHO_CLIENT_ID`, `ZOHO_CLIENT_SECRET`, `ZOHO_REFRESH_TOKEN`
    override the values stored in Supabase.)
 2. **Test:** Actions → *Backup emails* → **Run workflow** → mode `preview`, dry `false`.

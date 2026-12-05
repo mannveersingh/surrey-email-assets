@@ -38,7 +38,7 @@ def log_to_dashboard(key, to, cc, subject, html, mid, test):
         sid = parts[-1] if parts[0] in ("staff", "reminder") else None
         k = os.environ["SUPABASE_SERVICE_ROLE_KEY"]
         requests.post(os.environ["SUPABASE_URL"].rstrip("/") + "/rest/v1/email_log", timeout=30,
-                      headers={"apikey": k, "Authorization": f"Bearer {k}", "Content-Type": "application/json", "Prefer": "return=minimal"},
+                      headers={"apikey": k, **({} if k.startswith("sb_") else {"Authorization": f"Bearer {k}"}), "Content-Type": "application/json", "Prefer": "return=minimal"},
                       json={"kind": kind, "staff_id": sid, "to_addr": to, "cc_addr": cc, "subject": subject,
                             "message_id": mid, "test_mode": bool(test), "html": html})
     except Exception as e:

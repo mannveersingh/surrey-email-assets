@@ -23,7 +23,7 @@ class Zoho:
         url, key = os.environ.get("SUPABASE_URL"), os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
         if not (url and key):
             return None
-        h = {"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json",
+        h = {"apikey": key, **({} if key.startswith("sb_") else {"Authorization": f"Bearer {key}"}), "Content-Type": "application/json",
              "Prefer": "resolution=merge-duplicates,return=minimal"}
         r = requests.request(method, url.rstrip("/") + "/rest/v1/app_secrets", headers=h, params=params, json=body, timeout=30)
         r.raise_for_status()

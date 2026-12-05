@@ -15,7 +15,7 @@ def _sb():
     if not (url and key):
         return None, None
     return url.rstrip("/") + "/rest/v1/worker_state", {
-        "apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json",
+        "apikey": key, **({} if key.startswith("sb_") else {"Authorization": f"Bearer {key}"}), "Content-Type": "application/json",
         "Prefer": "resolution=merge-duplicates,return=minimal"}
 
 
