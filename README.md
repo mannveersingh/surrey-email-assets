@@ -1,6 +1,138 @@
-# Surrey email assets
+# Surrey Immigration – Daily CRM Email System
 
-Public images used in Surrey Immigration Consultancy daily CRM report emails.
+All the daily Zoho CRM emails for Surrey Immigration Consultancy (Ludhiana, Karnal, Surrey BC):
+templates, the sending code, the schedule, and the rules.
 
-- `surrey-logo-300.png`: email header logo (shown at 100-150 px, sharp on high-DPI screens)
-- `surrey-logo-600.png`: larger version
+**Main sender:** Claude.ai scheduled tasks.
+**Backup sender:** GitHub Actions in this repo. It runs about 45 minutes after each Claude run,
+checks the Zoho Mail **Sent** folder, and sends **only the emails that are missing**
+(for example when the Claude usage limit is reached). An email is never sent twice.
+
+```
+ Claude.ai task (9:30)  ──sends──►  Zoho Mail  ──►  Sent folder
+                                                      ▲
+ GitHub Action (10:30) ──checks Sent folder───────────┘
+        │  already there?  → skip
+        └─ missing?        → build the same email from live Zoho data and send it
+```
+
+---
+
+## The emails
+
+| Email | Who gets it | Claude sends | Backup checks (GitHub) |
+|---|---|---|---|
+| Warning preview | Mannveer | 7:00 AM IST | 7:45 AM IST |
+| Daily CRM report (India staff) | each Ludhiana / Karnal counselor + OTC (CC Ratika for Ludhiana) | 9:30 AM IST | 10:30 & 11:30 AM IST |
+| Branch Manager report – Ludhiana, Karnal | Ratika, Amanpreet (CC Boota Sir, Gurjot Sir) | 9:30 AM IST | 10:30 & 11:30 AM IST |
+| 3 PM pending reminder (India) | each India staff member | 3:00 PM IST | 3:45 PM IST |
+| Daily CRM report (Canada staff) | Jasmine, Jaismeen (no CC) | 9:30 AM PT | 10:30 & 11:30 AM PT |
+| Branch Manager report – Surrey Canada | Jasmine (CC Boota Sir, Gurjot Sir) | 9:30 AM PT | 10:30 & 11:30 AM PT |
+| 3 PM pending reminder (Canada) | each Canada staff member | 3:00 PM PT | 4:00 PM PT |
+| Boss report | Boota Sir, Gurjot Sir | 6:00 PM PT | 7:30 & 8:30 PM PT |
+
+Monday–Saturday only. Sundays and office holidays are skipped.
+
+### What is inside a staff email
+- KPI cards (leads, calls, notes, overdue, converted, retained)
+- 🕘 **Attendance**: check-in time, check-out time, hours. If check-in **or** check-out is missing
+  (and it was not an approved half day) the email asks the person to reply with the reason
+  and apply a regularization.
+- 💬 **Justification** when a counselor retained 0 clients that day (why, who they expect to retain
+  this week, what is blocking). OTC staff are not asked.
+- 🎂 Birthday / 🏅 work-anniversary banner, festival banner (Diwali, Christmas, Vaisakhi, Canada Day…)
+- Monthly goal ring and 6-day trend chart (when the data is given)
+- Warning ladder, pending leads and overdue items with direct CRM links
+- Personal sign-off from Mannveer
+
+Branch reports add an **attendance table** (who missed check-in / check-out) and a
+**"no retainment – justification needed"** list for the branch manager.
+
+See `templates/previews/` for sample emails (made-up data).
+
+---
+
+## Folders
+
+```
+README.md                       this file
+surrey-logo-300.png / -600.png  logo used inside every email (raw GitHub URL – do not move)
+templates/previews/             sample HTML of the staff and branch emails (fake data)
+samples/                        sample JSON used to build the previews
+worker/                         the backup sender (Python)
+  src/email_engine.py           staff + boss email templates
+  src/email_engine_extra.py     3 PM reminder + branch manager templates
+  src/run.py                    main program: staff | reminder | preview | boss
+  src/data.py                   reads Zoho CRM / People / Sign (read-only)
+  src/rules.py                  warning rules (the code decides warnings, never the AI)
+  src/zoho.py                   Zoho API client + Sent-folder check
+  src/state.py                  warning levels / sent log in Supabase (private)
+  src/writer.py                 optional AI text (off by default)
+  config/settings.yaml          offices, roles, branches, targets, CC rules, holidays
+docs/RUNBOOK.md                 full rules the Claude.ai tasks follow
+.github/workflows/backup-emails.yml   the backup schedule
+```
+
+---
+
+## What is NOT in this repo (on purpose – the repo is public)
+
+- **No passwords or keys.** Zoho keys live in the private Supabase table `app_secrets`.
+- **No warning levels, sent emails or staff birthdays.** They live in the private Supabase table
+  `worker_state` (`strike_log.json`, `three_pm_log.json`, `sent_log.json`, `staff_dates.json`).
+- **No email copies.** The workflow does not upload email HTML, because Actions logs of a public
+  repo can be read by anyone. Logs show only record IDs.
+
+---
+
+## One-time setup (Mannveer)
+
+1. GitHub → this repo → **Settings → Secrets and variables → Actions → New repository secret**
+   - `SUPABASE_SERVICE_ROLE_KEY` = Supabase → project *surrey-dashboard* → Project Settings → API → `service_role` key.
+   That is the only secret needed. (Optional: `ZOHO_CLIENT_ID`, `ZOHO_CLIENT_SECRET`, `ZOHO_REFRESH_TOKEN`
+   override the values stored in Supabase.)
+2. **Test:** Actions → *Backup emails* → **Run workflow** → mode `preview`, dry `false`.
+   Mannveer gets one `[TEST]` email.
+3. **Go live:** Settings → Secrets and variables → Actions → **Variables** → `TEST_MODE` = `0`.
+   While `TEST_MODE` is `1` (the default) every backup email goes only to mannveer@surreyic.com
+   with `[TEST]` in the subject.
+
+### Run by hand
+Actions → *Backup emails* → Run workflow:
+
+| mode | office | what it does |
+|---|---|---|
+| `staff` | india / canada | 9:30 staff emails + branch report(s), only the missing ones |
+| `reminder` | india / canada | 3 PM reminders, only the missing ones |
+| `preview` | india | warning preview to Mannveer |
+| `boss` | (any) | boss report |
+
+`day` = report day (YYYY-MM-DD, optional). `dry = true` builds the emails without sending.
+
+### Run on a computer
+```bash
+cd worker
+pip install -r requirements.txt
+export SUPABASE_URL=https://pjwuyoyaniobllmtulbh.supabase.co
+export SUPABASE_SERVICE_ROLE_KEY=...      # never commit this
+python src/run.py staff --office india --dry
+```
+
+---
+
+## Safety rules built in
+
+- Zoho CRM, Zoho People and Zoho Sign are **read-only**. Mail is send-only from mannveer@surreyic.com.
+- Nothing is ever deleted.
+- If Claude sent one of these emails in the last 20 minutes (its run is still going), the backup waits 15 minutes and checks again.
+- If the Sent folder cannot be checked, the backup sends **nothing** (better a missing email than a double).
+- Warning level 3 and above is never sent automatically.
+- If CRM data looks empty, nothing is sent.
+
+## Changing things
+- Targets, CC, branches, holidays, grace periods → `worker/config/settings.yaml`
+- Email design → `worker/src/email_engine.py` / `email_engine_extra.py`
+- Times → `.github/workflows/backup-emails.yml` (times are UTC: IST = UTC+5:30, BC = UTC-7)
+- Rules → `docs/RUNBOOK.md` (also kept in the Claude.ai project)
+
+Maintained by Mannveer Singh · CRM Administration · Surrey Immigration Consultancy

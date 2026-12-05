@@ -1,0 +1,69 @@
+name: Backup emails (runs only if Claude did not send)
+
+# Claude.ai scheduled tasks send every email first.
+# ~45 minutes later this workflow wakes up, looks in the Zoho Mail Sent folder,
+# and sends ONLY the emails that are missing (for example when Claude usage is full).
+# Every time below is UTC. IST = UTC+5:30. PT (BC) = UTC-7.
+on:
+  schedule:
+    - cron: "15 2 * * 1-6"     # 7:45 AM IST  – India warning preview (Claude: ~7:02)
+    - cron: "0 5 * * 1-6"      # 10:30 AM IST – India staff + branch reports (Claude: ~9:44, takes ~20 min)
+    - cron: "0 6 * * 1-6"      # 11:30 AM IST – India staff, second safety check
+    - cron: "15 10 * * 1-6"    # 3:45 PM IST  – India 3 PM reminders (Claude: ~3:00)
+    - cron: "30 17 * * 1-6"    # 10:30 AM PT  – Canada staff + branch report (Claude: ~9:38)
+    - cron: "30 18 * * 1-6"    # 11:30 AM PT  – Canada staff, second safety check
+    - cron: "0 23 * * 1-6"     # 4:00 PM PT   – Canada 3 PM reminders (Claude: ~3:00)
+    - cron: "30 2 * * 0,2-6"   # 7:30 PM PT   – Boss report (Claude: ~6:00 PM PT, Mon–Sat PT)
+    - cron: "30 3 * * 0,2-6"   # 8:30 PM PT   – Boss report, second safety check
+  workflow_dispatch:
+    inputs:
+      mode:   {description: "staff | reminder | preview | boss", required: true, default: preview}
+      office: {description: "india | canada", required: true, default: india}
+      day:    {description: "report day YYYY-MM-DD (optional)", required: false, default: ""}
+      dry:    {description: "true = build only, send nothing", required: false, default: "true"}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: surrey-backup-emails
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults: {run: {working-directory: worker}}
+    env:
+      # Only ONE secret is required: SUPABASE_SERVICE_ROLE_KEY.
+      # Zoho keys are read from the private Supabase table app_secrets.
+      SUPABASE_URL: ${{ vars.SUPABASE_URL || 'https://pjwuyoyaniobllmtulbh.supabase.co' }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      ZOHO_CLIENT_ID: ${{ secrets.ZOHO_CLIENT_ID }}
+      ZOHO_CLIENT_SECRET: ${{ secrets.ZOHO_CLIENT_SECRET }}
+      ZOHO_REFRESH_TOKEN: ${{ secrets.ZOHO_REFRESH_TOKEN }}
+      TEST_MODE: ${{ vars.TEST_MODE || '1' }}   # 1 = every email goes only to mannveer@surreyic.com
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -r requirements.txt
+      - name: Pick the job
+        id: pick
+        run: |
+          case "${{ github.event.schedule }}" in
+            "15 2 * * 1-6")                    echo "cmd=preview" >> $GITHUB_OUTPUT ;;
+            "0 5 * * 1-6"|"0 6 * * 1-6")       echo "cmd=staff --office india --window 9-13" >> $GITHUB_OUTPUT ;;
+            "15 10 * * 1-6")                   echo "cmd=reminder --office india --window 15-18" >> $GITHUB_OUTPUT ;;
+            "30 17 * * 1-6"|"30 18 * * 1-6")     echo "cmd=staff --office canada --window 9-13" >> $GITHUB_OUTPUT ;;
+            "0 23 * * 1-6")                    echo "cmd=reminder --office canada --window 15-18" >> $GITHUB_OUTPUT ;;
+            "30 2 * * 0,2-6"|"30 3 * * 0,2-6") echo "cmd=boss --window 18-22" >> $GITHUB_OUTPUT ;;
+            *) C="${{ inputs.mode }} --office ${{ inputs.office }}"
+               [ -n "${{ inputs.day }}" ] && C="$C --day ${{ inputs.day }}"
+               [ "${{ inputs.dry }}" = "true" ] && C="$C --dry"
+               echo "cmd=$C" >> $GITHUB_OUTPUT ;;
+          esac
+      - name: Send missing emails
+        run: python src/run.py ${{ steps.pick.outputs.cmd }}
+      # No email HTML is uploaded and no state is committed: this repo is public.
+      # Warning levels and the sent log live in the private Supabase table worker_state.

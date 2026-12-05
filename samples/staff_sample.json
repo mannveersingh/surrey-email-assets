@@ -1,0 +1,10 @@
+{"date_label":"SAMPLE · Friday, 4 Dec 2026","staff":[
+{"user_id":"s1","full_name":"Sample Counselor","first_name":"Sample","send_date":"2026-12-05","status":"rem","warning_level":0,
+ "kpis":{"leads_assigned":12,"calls_made":24,"calls_scheduled":5,"notes":20,"overdue":1,"leads_created":2,"tasks_created":3,"converted":1,"retained":0,"crm_actions":60},
+ "attendance":{"status":"Present","first_in":"9:52 AM","last_out":"","late_by":"22 min","shift_start":"9:30 AM"},
+ "justify":{"closest":["Sample Client A","Sample Client B"]},
+ "time":{"tz":"IST","apps":[{"name":"CRM","minutes":[600,660,700,780,840,900,960,1020],"detail":"sample"}]},
+ "progress":{"clean_streak":3,"my_mtd":4,"my_goal":30,"target":300,"branch":"Ludhiana"},
+ "trend":[{"day":"Sat","calls":18,"retained":1},{"day":"Mon","calls":30,"retained":2},{"day":"Tue","calls":22,"retained":0},{"day":"Wed","calls":26,"retained":1},{"day":"Thu","calls":31,"retained":0},{"day":"Fri","calls":24,"retained":0}],
+ "call_first":[{"name":"Sample Lead A","why":"New today","id":"1"}],"best_time":"11 AM – 1 PM",
+ "signoff":"Close one today – you are very near. – Mannveer"}]}

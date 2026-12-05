@@ -1,0 +1,5 @@
+{"manager_first":"Ratika","branch":"Ludhiana","tz_label":"IST","date_label":"SAMPLE · Friday, 4 Dec 2026","month_label":"December 2026","target":300,"mtd_retained":38,"day_retained":9,"days_left":22,"needed_per_day":12,"on_pace":false,
+"team":{"leads_in":80,"contacted":70,"calls":260,"missed_calls":3,"followups_done":20,"followups_pending":12,"overdue":5,"converted":9,"meetings":0},
+"rows":[{"name":"Sample A","role":"Counselor","leads_in":10,"contacted":10,"calls":30,"notes":25,"pending":0,"overdue":0,"converted":2,"retained":2,"mtd_retained":8,"status":"ok"}],
+"attendance_rows":[{"name":"Sample A","in":"9:31 AM","out":"6:04 PM"},{"name":"Sample B","in":"11:58 AM","out":"","note":"2h28 late"},{"name":"Sample C","in":"","out":"6:02 PM"},{"name":"Sample D","status":"Absent","note":"Absent"}],
+"zero_retained":["Sample B","Sample C"],"actions":["Sample action"]}
