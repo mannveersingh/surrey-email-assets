@@ -146,33 +146,51 @@ def working_days_back(cfg, office, day, n):
         d -= timedelta(days=1)
     return out[::-1]
 
+def personal_goal(cfg, u, users):
+    """Mannveer's personal target, else the branch remainder shared by the other counselors (OTC only if listed)."""
+    pt = {str(k): v for k, v in (cfg.get("personal_targets") or {}).items()}
+    if u["id"] in pt:
+        return pt[u["id"]]
+    if "otc" in u["role"].lower():
+        return 0
+    br = [x for x in users if x["branch"] == u["branch"]]
+    tgt = cfg["branch_managers"][u["branch"]]["target"]
+    rest = [x for x in br if x["id"] not in pt and "otc" not in x["role"].lower()]
+    left = max(0, tgt - sum(pt[x["id"]] for x in br if x["id"] in pt))
+    return math.ceil(left / max(1, len(rest)))
+
 def charts_and_goals(z, cfg, office, day, users):
-    """Per user: 6-day trend {day, calls, retained}, month-to-date retained, personal goal. Read-only queries."""
-    tz = ZoneInfo(cfg["offices"][office]["tz"])
+    """Per user: last 6 working days {day, date, leads, calls, retained}, month-to-date retained, goal,
+    working days left and retained needed per day. Read-only queries."""
+    o = cfg["offices"][office]; tz = ZoneInfo(o["tz"])
     days = working_days_back(cfg, office, day, 6)
-    first = datetime.strptime(day, "%Y-%m-%d").date().replace(day=1)
+    dd = datetime.strptime(day, "%Y-%m-%d").date()
+    first = dd.replace(day=1)
+    last = dd.replace(day=calendar.monthrange(dd.year, dd.month)[1])
+    hol = set(o.get("holidays", []))
+    days_left = sum(1 for i in range(1, (last - dd).days + 1)
+                    if (dd + timedelta(i)).weekday() != 6 and (dd + timedelta(i)).isoformat() not in hol)
     lo = min(days[0], first)
     deals = z.coql(f"select Counselor_Owner, Date_Confirmation from Deals where (Date_Confirmation between '{lo}' and '{day}' and Initial_Payment_Confirmation = 'Yes')")
     a = D.iso(datetime.combine(days[0], dtime(0), tz)); b = D.iso(datetime.combine(days[-1], dtime(23, 59, 59), tz))
-    per_branch = {}
-    for u in users:
-        if "otc" not in u["role"].lower():
-            per_branch[u["branch"]] = per_branch.get(u["branch"], 0) + 1
     out = {}
     for u in users:
         calls = z.coql(f"select Call_Start_Time, Call_Duration, Call_Type, Outgoing_Call_Status from Calls where (Owner = '{u['id']}' and Call_Start_Time between '{a}' and '{b}')")
-        made = {}
+        leads = z.coql(f"select Created_Time from Leads where (Owner = '{u['id']}' and Created_Time between '{a}' and '{b}')")
+        made, got = {}, {}
         for c in calls:
             if c.get("Call_Duration") and c.get("Call_Type") != "Missed" and c.get("Outgoing_Call_Status") != "Cancelled":
-                k = D.P(c["Call_Start_Time"]).astimezone(tz).date()
-                made[k] = made.get(k, 0) + 1
+                k = D.P(c["Call_Start_Time"]).astimezone(tz).date(); made[k] = made.get(k, 0) + 1
+        for l in leads:
+            k = D.P(l["Created_Time"]).astimezone(tz).date(); got[k] = got.get(k, 0) + 1
         mine = [x for x in deals if (x.get("Counselor_Owner") or {}).get("id") == u["id"]]
-        trend = [{"day": d.strftime("%a"), "calls": made.get(d, 0),
+        trend = [{"day": d.strftime("%a"), "date": d.strftime("%d %b"), "leads": got.get(d, 0), "calls": made.get(d, 0),
                   "retained": sum(1 for x in mine if x["Date_Confirmation"] == d.isoformat())} for d in days]
         mtd = sum(1 for x in mine if x["Date_Confirmation"] >= first.isoformat())
-        tgt = cfg["branch_managers"][u["branch"]]["target"]
-        goal = math.ceil(tgt / max(1, per_branch.get(u["branch"], 1))) if "otc" not in u["role"].lower() else 0
-        out[u["id"]] = {"trend": trend, "mtd": mtd, "goal": goal, "target": tgt}
+        goal = personal_goal(cfg, u, users)
+        need = max(0, goal - mtd)
+        out[u["id"]] = {"trend": trend, "mtd": mtd, "goal": goal, "target": cfg["branch_managers"][u["branch"]]["target"],
+                        "days_left": days_left, "per_day": (math.ceil(need / days_left) if days_left and need else 0), "need": need}
     return out
 
 # ------------------------------------------------------------------ STAFF + BRANCH
@@ -257,8 +275,8 @@ def run_staff(args, cfg, z):
         if g:
             d["trend"] = g["trend"]
             d["progress"] = {"my_mtd": g["mtd"], "target": g["target"], "branch": u["branch"].replace("_", " ").title(),
-                             **({"my_goal": g["goal"]} if g.get("goal") else {})}
-        if not f["retained"] and "otc" not in u["role"].lower():
+                             **({"my_goal": g["goal"], "need": g["need"], "days_left": g["days_left"], "per_day": g["per_day"]} if g.get("goal") else {})}
+        if not f["retained"] and (g.get("goal") or "otc" not in u["role"].lower()):
             d["justify"] = {"leads_assigned": len(f["leads_in"]), "leads_created": len(f["leads_new"]), "calls": len(f["made"]),
                             "mtd": g.get("mtd", 0), "goal": g.get("goal", 0), "closest": []}
         sd = dates.get(u["email"]) or {}
@@ -330,7 +348,8 @@ def run_branch(args, cfg, z, office, day, results, att, attd=None):
             d["attendance_rows"] = arows
         d["zero_retained"] = [{"name": r["user"]["full_name"], "leads_assigned": len(r["f"]["leads_in"]), "leads_created": len(r["f"]["leads_new"]),
                                "calls": len(r["f"]["made"]), "mtd": sum(1 for x in mine if x["Counselor_Owner"]["id"] == r["user"]["id"])}
-                              for r in rs if r["present"] and not r["f"]["retained"] and "otc" not in r["user"]["role"].lower()]
+                              for r in rs if r["present"] and not r["f"]["retained"]
+                              and (r["user"]["id"] in {str(k) for k in (cfg.get("personal_targets") or {})} or "otc" not in r["user"]["role"].lower())]
         send(z, cfg, f"branch:{br}:{day}", m["to"], f'Branch Manager Daily Report – {d["branch"]} – {label(day)}',
              EX.branch_email(d), ",".join(cfg["branch_report_cc"]), args, o["tz"], d["branch"].split()[0])
 

@@ -15,6 +15,8 @@ on:
     - cron: "0 23 * * 1-6"     # 4:00 PM PT   – Canada 3 PM reminders (Claude: ~3:00)
     - cron: "30 2 * * 0,2-6"   # 7:30 PM PT   – Boss report (Claude: ~6:00 PM PT, Mon–Sat PT)
     - cron: "30 3 * * 0,2-6"   # 8:30 PM PT   – Boss report, second safety check
+  push:                      # TEMPORARY test trigger – removed after testing
+    paths: [".github/test-trigger"]
   workflow_dispatch:
     inputs:
       mode:   {description: "staff | reminder | preview | boss", required: true, default: preview}
@@ -51,6 +53,7 @@ jobs:
       - name: Pick the job
         id: pick
         run: |
+          if [ "${{ github.event_name }}" = "push" ]; then echo "cmd=staff --office canada --dry" >> $GITHUB_OUTPUT; exit 0; fi
           case "${{ github.event.schedule }}" in
             "15 2 * * 1-6")                    echo "cmd=preview" >> $GITHUB_OUTPUT ;;
             "0 5 * * 1-6"|"0 6 * * 1-6")       echo "cmd=staff --office india --window 9-13" >> $GITHUB_OUTPUT ;;

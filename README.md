@@ -1,5 +1,7 @@
 # Surrey Immigration – Daily CRM Email System
 
+> **AI / developer?** Start with [AGENTS.md](AGENTS.md) – full system map, rules, schedules and gotchas.
+
 All the daily Zoho CRM emails for Surrey Immigration Consultancy (Ludhiana, Karnal, Surrey BC):
 templates, the sending code, the schedule, and the rules.
 

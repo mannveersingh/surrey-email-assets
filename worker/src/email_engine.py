@@ -279,7 +279,7 @@ def justification_block(j, first=""):
     line = (f'Yesterday you had <b>{got}</b>.{calls_txt} but <b style="color:{RED};">no client was retained</b>.')
     mtd = ""
     if j.get("goal"):
-        mtd = f'<br>This month so far: <b>{j.get("mtd", 0)}</b> retained of your goal of <b>{j["goal"]}</b>.'
+        mtd = f'<br>This month so far: <b>{j.get("mtd", 0)}</b> retained of your target of <b>{j["goal"]}</b>.'
     near = ""
     if j.get("closest"):
         near = "<br>Clients closest to payment in your list: <b>" + ", ".join(E(x) for x in j["closest"][:3]) + "</b>."
@@ -293,21 +293,62 @@ def justification_block(j, first=""):
             f'{stats}{line}{mtd}{near}<br><b>Reply to this email today</b> and answer these 3 questions:{ask}</td></tr></table>')
 
 def trend_chart(t):
-    """t: [{day:'Mon', calls:int, retained:int}] – last 6 working days, oldest first."""
+    """t: last 6 working days, oldest first: [{day:'Mon', date:'30 Nov', leads:int, retained:int, calls:int}]."""
     if not t: return ""
-    mx = max([x["calls"] for x in t] + [1])
+    mx = max([x.get("leads", 0) for x in t] + [x.get("retained", 0) for x in t] + [1])
+    LEADC, RETC = "#E8A0A8", GREEN
     cols = ""
     for x in t:
-        hgt = max(4, round(90 * x["calls"] / mx))
-        badge = f'<div style="font-size:10px;font-weight:800;color:{GREEN};">{"💰"*min(x["retained"],3) if x["retained"] else "&nbsp;"}</div>'
-        cols += (f'<td align="center" valign="bottom" style="padding:0 3px;{FONT}">{badge}<div style="font-size:10.5px;font-weight:700;color:#2B2B2B;">{x["calls"]}</div>'
-                 f'<div style="height:{hgt}px;background:{RED if x is t[-1] else "#E0707F"};border-radius:5px 5px 0 0;font-size:0;line-height:0;">&nbsp;</div>'
-                 f'<div style="font-size:10.5px;color:{GREY};margin-top:4px;">{E(x["day"])}</div></td>')
-    return (h("📈 Your last 6 working days") +
-            f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="table-layout:fixed;height:130px;"><tr>{cols}</tr></table>'
-            f'<p style="margin:6px 0 0;font-size:11.5px;color:{GREY};">Bars = calls logged per day · 💰 = clients retained that day · red = yesterday.</p>')
+        last = x is t[-1]
+        L, Rt = x.get("leads", 0), x.get("retained", 0)
+        hl, hr = max(3, round(80 * L / mx)), max(3, round(80 * Rt / mx)) if Rt else 3
+        bar = lambda n, hgt, col: (f'<td valign="bottom" align="center" style="padding:0 2px;width:50%;">'
+                                   f'<div style="font-size:11px;font-weight:800;color:{col if n else GREY};">{n}</div>'
+                                   f'<div style="height:{hgt}px;background:{col if n else "#EFE3E4"};border-radius:4px 4px 0 0;font-size:0;line-height:0;">&nbsp;</div></td>')
+        cols += (f'<td valign="bottom" style="padding:0 3px;{FONT}">'
+                 f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="height:104px;table-layout:fixed;"><tr>'
+                 f'{bar(L, hl, RED if last else LEADC)}{bar(Rt, hr, RETC)}</tr></table>'
+                 f'<div style="border-top:2px solid {DEEP if last else LINE};margin-top:0;padding-top:4px;text-align:center;">'
+                 f'<div style="font-size:11px;font-weight:800;color:{DEEP if last else DARK};">{E(x["day"])}</div>'
+                 f'<div style="font-size:10px;color:{GREY};">{E(x.get("date", ""))}</div></div></td>')
+    tl = sum(x.get("leads", 0) for x in t); tr = sum(x.get("retained", 0) for x in t); tc = sum(x.get("calls", 0) for x in t)
+    conv = round(100 * tr / tl) if tl else 0
+    rows = "".join(f'<tr style="background:{PINK if x is t[-1] else (SOFT if i % 2 else "#fff")};"><td style="padding:7px 10px;border-bottom:1px solid {LINE};font-weight:{800 if x is t[-1] else 600};">{E(x["day"])} {E(x.get("date", ""))}{" (yesterday)" if x is t[-1] else ""}</td>'
+                   f'<td align="center" style="padding:7px;border-bottom:1px solid {LINE};">{x.get("leads", 0)}</td>'
+                   f'<td align="center" style="padding:7px;border-bottom:1px solid {LINE};">{x.get("calls", 0)}</td>'
+                   f'<td align="center" style="padding:7px;border-bottom:1px solid {LINE};font-weight:800;color:{GREEN if x.get("retained") else GREY};">{x.get("retained", 0)}</td></tr>'
+                   for i, x in enumerate(t))
+    legend = (f'<span style="display:inline-block;width:10px;height:10px;background:{LEADC};border-radius:2px;vertical-align:middle;"></span> Leads you got &nbsp; '
+              f'<span style="display:inline-block;width:10px;height:10px;background:{RETC};border-radius:2px;vertical-align:middle;"></span> Clients retained')
+    return (h("📊 Your last 6 working days – leads vs retained") +
+            f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="table-layout:fixed;"><tr>{cols}</tr></table>'
+            f'<div style="font-size:11.5px;color:{DARK};margin:8px 0 10px;">{legend}</div>'
+            f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="tbl" style="font-size:12.5px;border:1px solid {LINE};border-radius:8px;border-collapse:separate;overflow:hidden;">'
+            f'<tr style="{GRAD}color:#fff;"><td style="padding:8px 10px;font-weight:700;">Day</td><td align="center" style="padding:8px;font-weight:700;">Leads you got</td>'
+            f'<td align="center" style="padding:8px;font-weight:700;">Calls</td><td align="center" style="padding:8px;font-weight:700;">Retained</td></tr>{rows}'
+            f'<tr style="background:#fff;font-weight:800;"><td style="padding:8px 10px;">6-day total</td><td align="center">{tl}</td><td align="center">{tc}</td><td align="center" style="color:{GREEN};">{tr}</td></tr></table>'
+            f'<p style="margin:6px 0 0;font-size:12px;color:{GREY};">From {tl} lead{"s" if tl != 1 else ""} you retained {tr} client{"s" if tr != 1 else ""} = <b>{conv}%</b>. Leads you got = leads assigned to you that day.</p>')
 
-def goal_ring(my, goal, label="Your monthly goal"):
+def target_note(pr, strict=False):
+    """Short coaching note from Mannveer that helps the person reach their monthly target."""
+    goal = pr.get("my_goal"); mtd = pr.get("my_mtd", 0)
+    if not goal: return ""
+    need = pr.get("need", max(0, goal - mtd)); dl = pr.get("days_left"); pd = pr.get("per_day")
+    if need <= 0:
+        txt = (f"You have reached your target of <b>{goal}</b> this month – well done. Every extra client now lifts the branch total, "
+               f"so keep following up the clients who are close to paying.")
+    else:
+        pace = f" in <b>{dl}</b> working day{'s' if dl != 1 else ''} – that is <b>{pd} per day</b>" if dl else ""
+        txt = (f"You need <b>{need}</b> more retained to reach your target of <b>{goal}</b>{pace}. "
+               f"To get there: call every new lead within 1 hour, follow up today with every client whose payment is pending, "
+               f"and ask each interested client for a clear decision date.")
+        if strict:
+            txt += " I will check your progress against this number every day."
+    return (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:10px;background:#FFF8E6;border:1px solid #F3D9A4;border-radius:10px;">'
+            f'<tr><td style="padding:12px 14px;{FONT}font-size:13px;line-height:1.65;color:#374151;">'
+            f'<b style="color:{DEEP};">✍️ Note from Mannveer</b><br>{txt}<br><i style="color:{GREY};">– Mannveer</i></td></tr></table>')
+
+def goal_ring(my, goal, label="Your monthly target", pr=None, strict=False):
     if not goal: return ""
     pct = round(100 * my / goal) if goal else 0
     col = GREEN if pct >= 100 else (AMBER if pct >= 50 else RED)
@@ -315,6 +356,7 @@ def goal_ring(my, goal, label="Your monthly goal"):
             f'<div style="font-size:11px;letter-spacing:1px;font-weight:700;color:{GREY};">{E(label).upper()}</div>'
             f'<div style="margin:4px 0;"><span style="font-size:30px;font-weight:800;color:{col};">{my}</span><span style="font-size:16px;color:{GREY};font-weight:700;"> / {goal} retained</span> <span style="font-size:12px;font-weight:800;color:{col};">{pct}%</span></div>'
             f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="background:#EFE3E4;border-radius:7px;height:12px;font-size:0;line-height:0;"><div style="width:{max(2,min(pct,100))}%;background:{col};height:12px;border-radius:7px;"></div></td></tr></table>'
+            f'{target_note(pr or {"my_goal": goal, "my_mtd": my}, strict)}'
             f'</td></tr></table>')
 
 # ---------------------------------------------------------------- STAFF
@@ -362,14 +404,14 @@ def staff_email(d):
     chips=[]
     if pr.get("clean_streak",0)>=2 and not strict: chips.append(f'🔥 <b>{pr["clean_streak"]} clean days in a row</b>')
     if pr.get("best_week") and not strict: chips.append('🏆 <b>Your best week this month</b>')
-    if pr.get("my_mtd") is not None and pr.get("target"):
+    if pr.get("my_mtd") is not None and pr.get("target") and not pr.get("my_goal"):
         share=round(100*pr["my_mtd"]/pr["target"]) if pr["target"] else 0
         chips.append(f'🎯 You have retained <b>{pr["my_mtd"]}</b> this month = <b>{share}%</b> of the {E(pr.get("branch",""))} target ({pr["target"]})')
     if pr.get("note"): chips.append(pr["note"])
     if chips:
         body += section(h("📈 Your progress", GREEN if not strict else DEEP) + "<br>".join(chips))
     if pr.get("my_goal"):
-        body += section(goal_ring(pr.get("my_mtd", 0), pr["my_goal"]))
+        body += section(goal_ring(pr.get("my_mtd", 0), pr["my_goal"], pr=pr, strict=strict))
     if d.get("trend"):
         body += section(trend_chart(d["trend"]))
     CF = d.get("call_first") or []

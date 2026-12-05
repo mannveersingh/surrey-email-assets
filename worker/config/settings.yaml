@@ -37,6 +37,18 @@ branch_managers:
   ludhiana:      {first: Ratika,    to: ratika@surreyic.ca, target: 300}
   karnal:        {first: Amanpreet, to: aman@surreyic.com,  target: 50}
   surrey_canada: {first: Jasmine,   to: jasmine@surreyic.ca, target: 200}
+# Personal monthly retainment targets (set by Mannveer 5 Dec 2026). Anyone not listed gets:
+# (branch target − targets listed for that branch) ÷ number of other counselors in the branch, rounded up.
+personal_targets:
+  "1126240000001269033": 45   # Alisha Garg
+  "1126240000001313001": 45   # Gurbakshish Singh
+  "1126240000004401001": 45   # Simranjeet Kaur Thandi
+  "1126240000001407001": 45   # Manisha Rajput
+  "1126240000004412003": 21   # Simranjeet Kaur Gill
+  "1126240000001581001": 25   # Palak Rajput (OTC)
+  "1126240000001584001": 20   # Payal Jain
+  "1126240000018776001": 10   # Indresh Kaur Gill
+  "1126240000018708035": 10   # Nisha Kumari
 branch_report_cc: ["bsidhu@surreyic.com", "gsidhu@surreyic.ca"]
 boss_to: ["bsidhu@surreyic.com", "gsidhu@surreyic.ca"]
 ludhiana_staff_cc: ratika@surreyic.ca        # CC on Ludhiana staff emails only

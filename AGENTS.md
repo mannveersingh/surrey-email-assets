@@ -1,0 +1,142 @@
+# AGENTS.md – read this first (for any AI or developer)
+
+This repo is the **daily Zoho CRM email system** of Surrey Immigration Consultancy
+(offices: Ludhiana and Karnal in India, Surrey BC in Canada). Owner: **Mannveer Singh,
+CRM Administration** (mannveer@surreyic.com). This file explains every moving part,
+where it lives, and the rules you must never break.
+
+---
+
+## 1. Hard rules (never break)
+
+1. **Zoho CRM, Zoho People and Zoho Sign are READ-ONLY.** Never create, update or delete records.
+2. **Never delete anything** (Zoho, Supabase rows, repo history, scheduled tasks). Ask Mannveer first.
+3. **Mail is sent only from mannveer@surreyic.com** (Zoho Mail account `4729951000000002002`).
+4. **Tests go only to mannveer@surreyic.com.** Never test on staff.
+5. **No secrets in this repo** – it is public. Keys live in GitHub Secrets and the private Supabase table `app_secrets`.
+6. **No private staff data in this repo** (warning levels, birthdays, sent emails). They live in Supabase `worker_state`.
+7. Before writing anything anywhere, tell Mannveer what will be written and what it changes, in simple words.
+8. Warning level 3+ is never sent automatically. Termination letters are drafts only.
+9. Every number in an email must come from a live query in that run.
+
+---
+
+## 2. The whole system on one page
+
+```
+                    ┌──────────────── Zoho (India DC, read-only) ───────────────┐
+                    │ CRM (leads, calls, notes, tasks, deals)  People (attendance│
+                    │ + employee form: birthdays)  Sign (agreements)  Mail (send)│
+                    └──────┬──────────────────────┬───────────────────────┬──────┘
+                           │                      │                       │
+  ① Claude.ai scheduled tasks (main sender)   ② GitHub Actions (this repo)   ③ Supabase project
+     read the runbook + templates from the       • Backup emails  (send only     "surrey-dashboard"
+     Claude project, query Zoho by MCP,            what Claude missed)          • pg_cron every 10 min →
+     send real emails to staff                   • Daily copy to Mannveer         edge fn zoho-sync copies
+                                                   (everything, to forward)       Zoho → tables + Sent folder
+                                                                                 • worker_state (warnings…)
+                                                                                 • app_secrets (Zoho keys)
+                                                                                        │
+                                                        ④ Dashboard s-dashboard-ecru.vercel.app
+                                                           repo mannveersingh/S-dashboard (reads Supabase)
+```
+
+| Part | Where | What it does |
+|---|---|---|
+| Claude.ai scheduled tasks | claude.ai, project "Surrey Immigration user Daily activity" | Main sender of every email (section 3) |
+| Runbook (the rules) | `docs/RUNBOOK.md` (same text as project doc `claude/surrey-daily-email-runbook.md`) | Source of truth for every rule |
+| Email templates | `worker/src/email_engine.py`, `worker/src/email_engine_extra.py` (same as project docs `claude/surrey-email-engine*.py`) | HTML of every email |
+| Backup sender | `.github/workflows/backup-emails.yml` + `worker/src/run.py` | Sends only emails missing from the Zoho Mail Sent folder |
+| Daily copy | `.github/workflows/copy-to-mannveer.yml` + `run.py --copy` | Sends every email only to Mannveer with “[COPY]” and a forward-to box |
+| Settings | `worker/config/settings.yaml` | Offices, roles, branches, targets, personal targets, CC, holidays, grace |
+| Shared state | Supabase table `worker_state` | `strike_log.json`, `three_pm_log.json`, `sent_log.json`, `staff_dates.json` |
+| Dashboard | repo `mannveersingh/S-dashboard`, Vercel | Staff performance website + “Emails” tab (from the Sent folder) |
+
+---
+
+## 3. Email schedule (Mon–Sat; Sundays and office holidays skipped)
+
+| Email | To | Claude.ai task (main) | GitHub backup (only if missing) | GitHub copy to Mannveer |
+|---|---|---|---|---|
+| Warning preview | Mannveer | 7:00 AM IST | 7:45 AM IST | – |
+| Staff daily reports – India | each Counselor/OTC (CC Ratika for Ludhiana) | 9:30 AM IST | 10:30 & 11:30 AM IST | 9:35 AM IST |
+| Branch reports – Ludhiana (Ratika), Karnal (Amanpreet) | CC Boota Sir + Gurjot Sir | 9:30 AM IST run | same | same |
+| 3 PM pending reminder – India | each staff | 3:00 PM IST | 3:45 PM IST | 3:05 PM IST |
+| Staff daily reports – Canada | Jasmine, Jaismeen (no CC) | 9:30 AM PT | 10:30 & 11:30 AM PT | 9:35 AM PT |
+| Branch report – Surrey Canada (Jasmine) | CC Boota Sir + Gurjot Sir | 9:30 AM PT run | same | same |
+| 3 PM pending reminder – Canada | each staff | 3:00 PM PT | 4:00 PM PT | 3:05 PM PT |
+| Boss report | bsidhu@surreyic.com, gsidhu@surreyic.ca | 6:00 PM PT | 7:30 & 8:30 PM PT | 6:05 PM PT |
+
+Claude.ai task IDs: India 9:30 `trig_01HbcbTNbaHUjJXHrJQCUXMT` · Canada 9:30 `trig_01SnPriXuiu5cMZ12dUm85T8` ·
+India 3 PM `trig_01TBfgXqeYbfzTWFqaS5D74u` · Canada 3 PM `trig_01GpdnEqUGuA6vNkg1MuC341` · Boss `trig_013LSrkGx7rNbYvb1RS7wiDA` ·
+7 AM preview `trig_016cWrr1nVKt1X8AKL32RDTg`. **Never disable them** (Mannveer’s rule). When Claude usage is full they fail
+with `USAGE_LIMIT_REACHED` and the GitHub backup covers the gap.
+
+GitHub cron is UTC. IST = UTC+5:30. BC = UTC-7 all year (tzdata: BC on permanent daylight time).
+
+---
+
+## 4. What each staff email contains
+
+KPI cards · warning status (ladder) · 🕘 attendance (check-in / check-out / hours; if one is missing and not a half day,
+staff must reply with the reason) · 💬 **Retainment check** when 0 retained (“you had X leads assigned and Y created,
+made Z calls, but no client was retained” + 3 questions) · 🎯 monthly target card + **✍️ Note from Mannveer**
+(how many more, per-day pace, 3 actions) · 📊 last 6 working days: leads you got vs clients retained (bars + table) ·
+call-these-3-first · time across Zoho apps (CRM + Sign) · pending leads (15 listed, full count shown) · overdue items ·
+birthday / work-anniversary / festival banner · personal sign-off.
+Samples of every email: `templates/previews/*.html`, screenshots in `templates/screenshots/`.
+
+### Personal monthly retainment targets (Mannveer, 5 Dec 2026)
+Alisha Garg, Gurbakshish Singh, Simranjeet Kaur Thandi, Manisha Rajput **45** · Palak Rajput (OTC) **25** ·
+Simranjeet Kaur Gill **21** · Payal Jain **20** · Indresh Kaur Gill, Nisha Kumari **10**.
+Everyone else: (branch target − listed targets in that branch) ÷ other counselors, rounded up → Shivani 34, Karnal 25 each,
+Surrey Canada 100 each. Branch targets: Ludhiana 300, Karnal 50, Surrey Canada 200.
+
+---
+
+## 5. Definitions (must match the runbook)
+
+| Number | Rule |
+|---|---|
+| Calls made | Calls `Owner` = user, `Call_Start_Time` in the day, has `Call_Duration`, not `Missed`, not `Cancelled` |
+| Calls scheduled | created by user that day, start later than creation, no duration |
+| Notes | Notes `Created_By` = user, `Created_Time` in the day |
+| Leads assigned | Leads `Owner` = user, `Created_Time` in the day |
+| Retained | Deals `Initial_Payment_Confirmation` = 'Yes' and `Date_Confirmation` = that day, credited to `Counselor_Owner` |
+| Serious miss (strike) | only an item from that day’s 3 PM reminder still not cleared at 23:59 (runbook 4b) |
+
+Retained numbers can rise after a report runs: staff often mark “payment Yes” with a back-dated Date_Confirmation later.
+
+---
+
+## 6. Gotchas learned the hard way
+
+- **COQL accepts only 2 conditions per bracket**: `(a and b and c)` fails with SYNTAX_ERROR. Use `((a and b) and c)`.
+  `worker/src/zoho.py → nest_where()` does this automatically for every query.
+- Zoho Mail `sentDateInGMT` is IST mislabeled as GMT – use `receivedTime`.
+- Supabase new keys (`sb_secret_…`) go only in the `apikey` header (no `Authorization: Bearer`). Code handles both.
+- The Sent-folder duplicate check ignores subjects starting with `[COPY]` or `[TEST]`.
+- Email bodies over ~60 KB are rejected by Zoho Mail; keep under ~45 KB (pending list capped at 15).
+- GitHub Actions logs of a public repo are public: the code prints only record IDs, never email bodies.
+- GitHub minutes are free because the repo is public.
+
+---
+
+## 7. How to test safely
+
+1. Offline: `cd worker && python src/run.py staff --office india --dry` (needs `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY`).
+2. Copy to Mannveer only: Actions → *Daily copy of all emails to Mannveer* → Run workflow → `what` = india-staff.
+3. Rebuild template samples: `python worker/tools/build_previews.py`.
+4. Check a number against Zoho with a COQL query before trusting a change.
+
+## 8. Secrets and settings (names only)
+
+GitHub repo secret `SUPABASE_SERVICE_ROLE_KEY` (Supabase secret key) · optional `ZOHO_CLIENT_ID`, `ZOHO_CLIENT_SECRET`,
+`ZOHO_REFRESH_TOKEN` · repo variable `TEST_MODE` (1 = backup sends only to Mannveer, 0 = live).
+Supabase `app_secrets`: zoho_client_id, zoho_client_secret, zoho_refresh_token, zoho_access_token, sync_key.
+Zoho Self Client (api-console.zoho.in) scopes: ZohoCRM.coql.READ, ZohoCRM.modules.READ, ZohoCRM.users.READ,
+ZohoPeople.attendance.READ, ZohoSign.documents.READ, ZohoMail.messages.CREATE, ZohoMail.messages.READ.
+
+## 9. Change log
+- 2026-12-05 – Repo created: templates, backup sender, daily copy workflow, runbook, personal targets,
+  retainment-check justification, leads-vs-retained 6-day chart, Note from Mannveer, attendance block.

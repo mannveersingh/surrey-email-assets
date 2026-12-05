@@ -16,8 +16,9 @@ def kp(**k):
                 tasks_created=2, converted=1, retained=0, crm_actions=64)
     base.update(k); return base
 
-TREND = [{"day": d, "calls": c, "retained": r} for d, c, r in
-         [("Sat", 18, 1), ("Mon", 26, 0), ("Tue", 31, 2), ("Wed", 22, 0), ("Thu", 29, 1), ("Fri", 24, 0)]]
+TREND = [{"day": d, "date": dt, "leads": l, "calls": c, "retained": r} for d, dt, l, c, r in
+         [("Sat", "28 Nov", 9, 18, 1), ("Mon", "30 Nov", 12, 26, 0), ("Tue", "01 Dec", 7, 31, 2),
+          ("Wed", "02 Dec", 10, 22, 0), ("Thu", "03 Dec", 6, 29, 1), ("Fri", "04 Dec", 8, 24, 0)]]
 PEND = [{"name": f"Sample Lead {i}", "source": "AiSensy", "arrived": f"0{3 + i % 2} Dec 11:{10 + i} AM", "id": str(1000 + i)} for i in range(1, 7)]
 TIME = {"tz": "IST", "apps": [{"name": "CRM", "minutes": CRM, "detail": "12 lead updates, 21 notes, 24 calls"},
                               {"name": "Sign", "minutes": [705, 905], "detail": "Agreements sent for signing"}]}
@@ -29,8 +30,8 @@ staff = {
     kpis=kp(), status="rem", warning_level=0,
     status_text="First serious miss – this is a reminder only.<br>• Sample Lead 1 – arrived 02 Dec 11:20 AM, still no call/note",
     attendance={"status": "Present", "first_in": "9:52 AM", "last_out": "", "late_by": "22 min", "shift_start": "9:30 AM"},
-    justify={"leads_assigned": 8, "leads_created": 3, "calls": 24, "mtd": 4, "goal": 30, "closest": ["Sample Client A", "Sample Client B"]},
-    trend=TREND, progress={"my_mtd": 4, "target": 300, "branch": "Ludhiana", "my_goal": 30},
+    justify={"leads_assigned": 8, "leads_created": 3, "calls": 24, "mtd": 4, "goal": 45, "closest": ["Sample Client A", "Sample Client B"]},
+    trend=TREND, progress={"my_mtd": 4, "target": 300, "branch": "Ludhiana", "my_goal": 45, "need": 41, "days_left": 22, "per_day": 2},
     time=TIME, done=["You completed 24 calls.", "You added 21 notes."],
     tips=["Start with your 6 pending leads – oldest first.", "Please contact every lead created or assigned to you within 24 hours."],
     pending=PEND, pending_cap=15, overdue_items=[{"subject": "Follow up – visa file", "due": "2026-12-02", "days": 2, "id": "77", "module": "Tasks"}],
@@ -42,7 +43,7 @@ staff = {
     user_id="2", full_name="Neha Sharma", first_name="Neha", date_label=DATE, send_date="2026-12-05", birthday="1999-12-05",
     kpis=kp(calls_made=38, notes=35, retained=3, converted=3, overdue=0), status="ok", warning_level=0, above_team_avg=True,
     attendance={"status": "Present", "first_in": "9:24 AM", "last_out": "6:08 PM", "worked": "08:44"},
-    trend=TREND, progress={"my_mtd": 12, "target": 300, "branch": "Ludhiana", "my_goal": 30, "clean_streak": 6},
+    trend=TREND, progress={"my_mtd": 21, "target": 300, "branch": "Ludhiana", "my_goal": 20, "need": 0, "days_left": 22, "per_day": 0, "clean_streak": 6},
     time=TIME, done=["38 calls – the most on the team.", "Every new lead contacted the same day.", "3 clients retained."],
     tips=["Keep the same pace today."], signoff="Proud of the standard you are setting, Neha. – Mannveer"),
  # 3. warning 1, strict
@@ -51,8 +52,8 @@ staff = {
     kpis=kp(calls_made=2, notes=1, calls_scheduled=0, overdue=4), status="warn", warning_level=1,
     status_text="Serious miss after being told – WARNING 1.<br>• Sample Lead 3 – arrived 02 Dec, still no call/note<br>• Sample Lead 4 – arrived 02 Dec, still no call/note",
     attendance={"status": "Present", "first_in": "", "last_out": "6:01 PM"},
-    justify={"leads_assigned": 8, "leads_created": 0, "calls": 2, "mtd": 1, "goal": 30},
-    trend=TREND, progress={"my_mtd": 1, "target": 300, "branch": "Ludhiana", "my_goal": 30},
+    justify={"leads_assigned": 8, "leads_created": 0, "calls": 2, "mtd": 1, "goal": 25},
+    trend=TREND, progress={"my_mtd": 1, "target": 300, "branch": "Ludhiana", "my_goal": 25, "need": 24, "days_left": 22, "per_day": 2},
     time=TIME, tips=["Call Sample Lead 3 and 4 before 12 PM.", "Please contact every lead created or assigned to you within 24 hours."],
     pending=PEND[:3], pending_cap=15, signoff="I expect every one of these done by 3 PM today. – Mannveer"),
 }
