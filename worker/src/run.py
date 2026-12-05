@@ -83,7 +83,7 @@ def already_in_sent(z, tz, kind, who):
         return True          # cannot check -> safer to skip than to send twice
     for m in rows:
         sub = m["subject"]
-        if re.match(r"^(re|fwd?):", sub, re.I):
+        if re.match(r"^(re|fwd?):|^\[(copy|test)", sub, re.I):
             continue
         if any(k.lower() in sub.lower() for k in MARK[kind]) and (not who or who.lower() in sub.lower()):
             return True
@@ -98,6 +98,14 @@ def send(z, cfg, key, to, subject, html, cc=None, args=None, tz="Asia/Kolkata", 
     open(fn, "w").write(html)
     if args and args.dry:
         print("DRY:", key); return
+    copy = bool(args and getattr(args, "copy", False))
+    if copy:
+        subject = "[COPY] " + subject
+        banner = (f'<div style="background:#E8F1FF;padding:10px 12px;font:13px Arial;border-bottom:2px solid #2563EB">'
+                  f'<b>COPY FOR MANNVEER – please forward</b><br>To: {to}' + (f'<br>CC: {cc}' if cc else '') + '</div>')
+        html = re.sub(r"(<body[^>]*>)", r"\1" + banner, html, count=1) if "<body" in html else banner + html
+        mid = z.send(cfg["test_to"], subject, minify(html), None)
+        print("COPY SENT:", key, mid); return
     if S.already_sent(key) and not (args and args.force):
         print("Already sent by this worker, skip:", key); return
     if not (args and args.force) and already_in_sent(z, tz, key.split(":")[0], who):
@@ -208,14 +216,14 @@ def run_staff(args, cfg, z):
         html = EE.staff_email(d)
         prefix = f'⚠️ {r["label"]} – ' if r["status"].startswith("w") else ""
         cc = cfg["ludhiana_staff_cc"] if u["branch"] == "ludhiana" else None
-        if lvl >= 3 and r["status"].startswith("w"):
+        if lvl >= 3 and r["status"].startswith("w") and not getattr(args, "copy", False):
             print("Level 3+ – NOT sent (draft for Mannveer):", uid); open(os.path.join(OUT, f"DRAFT_{uid}.html"), "w").write(html)
         else:
             send(z, cfg, f"staff:{office}:{day}:{uid}", u["email"], f'{prefix}Daily CRM Report – {u["full_name"]} – {label(day)}', html, cc, args, tz, u["full_name"])
-        if not args.dry:
+        if not args.dry and not getattr(args, 'copy', False):
             strike[uid] = r["state"]
             hist.append({"day": day, "user": u["full_name"], "result": r["label"], "misses": [m["id"] for m in r["misses"]]})
-    if not args.dry:
+    if not args.dry and not getattr(args, 'copy', False):
         S.save("strike_log.json", strike); S.save("strike_history.json", hist[-3000:])
     run_branch(args, cfg, z, office, day, results, att, attd)
 
@@ -308,7 +316,7 @@ def run_reminder(args, cfg, z):
         cc = cfg["ludhiana_staff_cc"] if u["branch"] == "ludhiana" else None
         send(z, cfg, f"reminder:{office}:{today}:{uid}", u["email"], f'Pending Activities – 3 PM Reminder – {u["full_name"]} – {label(today)}', html, cc, args, tz, u["full_name"])
         log[today][office][uid] = [x["id"] for x in items + otasks + ocalls]
-    if not args.dry:
+    if not args.dry and not getattr(args, 'copy', False):
         keep = sorted(log)[-14:]
         S.save("three_pm_log.json", {k: log[k] for k in keep})
 
@@ -415,6 +423,7 @@ if __name__ == "__main__":
     ap.add_argument("mode", choices=["staff", "reminder", "preview", "boss"])
     ap.add_argument("--office", default="india", choices=["india", "canada"])
     ap.add_argument("--day"); ap.add_argument("--dry", action="store_true"); ap.add_argument("--force", action="store_true")
+    ap.add_argument("--copy", action="store_true", help="send every email ONLY to Mannveer (to forward); never changes warning levels")
     ap.add_argument("--window", help="only run if local hour is in this range, e.g. 9-10 (for DST-safe cron)")
     args = ap.parse_args()
     cfg = cfg_load()

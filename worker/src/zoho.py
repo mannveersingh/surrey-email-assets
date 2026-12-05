@@ -7,6 +7,57 @@ Scopes needed on the Self Client:
 """
 import os, time, json, requests
 
+def _split_top(s, word=" and "):
+    """Split s on ' and ' at bracket depth 0, keeping 'between X and Y' together."""
+    parts, depth, cur, i = [], 0, "", 0
+    low = s.lower()
+    while i < len(s):
+        c = s[i]
+        if c == "'":
+            j = s.index("'", i + 1); cur += s[i:j + 1]; i = j + 1; continue
+        if c == "(": depth += 1
+        if c == ")": depth -= 1
+        if depth == 0 and low.startswith(word, i):
+            if " between " in cur.lower() and cur.lower().count("'") == 2:
+                cur += s[i:i + len(word)]; i += len(word); continue
+            parts.append(cur.strip()); cur = ""; i += len(word); continue
+        cur += c; i += 1
+    parts.append(cur.strip())
+    return parts
+
+def nest_where(q):
+    """Zoho COQL accepts only 2 conditions per bracket: (a and b and c) -> ((a and b) and c)."""
+    lo = q.lower()
+    k = lo.find(" where ")
+    if k < 0:
+        return q
+    head, rest = q[:k + 7], q[k + 7:]
+    tail = ""
+    for kw in (" group by ", " order by ", " limit "):
+        p = rest.lower().find(kw)
+        if p >= 0:
+            rest, tail = rest[:p], rest[p:] + tail
+            break
+    w = rest.strip()
+    if w.startswith("(") and w.endswith(")"):
+        depth = 0
+        for n, c in enumerate(w):
+            depth += c == "("; depth -= c == ")"
+            if depth == 0 and n < len(w) - 1:
+                break
+        else:
+            w = w[1:-1]
+    try:
+        parts = _split_top(w)
+    except ValueError:
+        return q
+    if len(parts) < 3:
+        return q
+    expr = f"({parts[0]} and {parts[1]})"
+    for p in parts[2:]:
+        expr = f"({expr} and {p})"
+    return head + expr + tail
+
 class Zoho:
     DEFAULTS = {"accounts_url": "https://accounts.zoho.in", "crm_api": "https://www.zohoapis.in/crm/v8",
                 "people_api": "https://people.zoho.in", "sign_api": "https://sign.zoho.in/api/v1",
@@ -78,7 +129,7 @@ class Zoho:
     def coql(self, query):
         """Run a COQL query and page through all rows (2000 per page)."""
         rows, offset = [], 0
-        base = query.strip().rstrip(";")
+        base = nest_where(query.strip().rstrip(";"))
         if " limit " in base.lower():
             base = base[: base.lower().rindex(" limit ")]
         while True:

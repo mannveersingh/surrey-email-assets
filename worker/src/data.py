@@ -61,8 +61,12 @@ def collect(z, cfg, office, day, users):
         deals = q("select Deal_Name, Created_Time from Deals where (Created_By = '{U}' and Created_Time between '{A}' and '{B}')")
         dmod = q("select Modified_Time from Deals where (Modified_By = '{U}' and Modified_Time between '{A}' and '{B}')")
         retained = q("select Deal_Name from Deals where (Counselor_Owner = '{U}' and Date_Confirmation = '" + day + "' and Initial_Payment_Confirmation = 'Yes')")
-        made = [c for c in calls if c.get("Call_Duration") and c.get("Call_Type") != "Missed" and c.get("Outgoing_Call_Status") != "Cancelled"]
-        sched = [c for c in calls if not c.get("Call_Duration") and c.get("Outgoing_Call_Status") == "Scheduled"]
+        # Runbook 3: calls made = Owner = user, Call_Start_Time in window, has duration, not Missed
+        owned_calls = q("select Call_Start_Time, Call_Duration, Call_Type, Outgoing_Call_Status, What_Id from Calls where (Owner = '{U}' and Call_Start_Time between '{A}' and '{B}')")
+        made = [c for c in owned_calls if c.get("Call_Duration") and c.get("Call_Type") != "Missed" and c.get("Outgoing_Call_Status") != "Cancelled"]
+        # Runbook 3: calls scheduled = created by user in window, start later than creation, no duration
+        sched = [c for c in calls if not c.get("Call_Duration") and c.get("Call_Start_Time") and P(c["Call_Start_Time"]) > P(c["Created_Time"])
+                 and c.get("Outgoing_Call_Status") != "Cancelled"]
         crm_events = [P(x["Created_Time"]) for x in leads_new + notes + calls + tasks + deals] + \
                      [P(x["Modified_Time"]) for x in leads_mod + dmod]
         # warning-window leads owned now, with first touch time

@@ -1,0 +1,75 @@
+name: Daily copy of all emails to Mannveer (to forward)
+
+# Sends EVERY report email ONLY to mannveer@surreyic.com, with "[COPY]" in the subject
+# and a blue box at the top showing who to forward it to (To / CC).
+# It never emails staff, never changes warning levels and never saves anything.
+# Free: this repo is public, so GitHub-hosted runners cost nothing.
+# Times are UTC. IST = UTC+5:30. PT (BC) = UTC-7.
+on:
+  schedule:
+    - cron: "5 4 * * 1-6"     # 9:35 AM IST – India staff + Ludhiana + Karnal branch reports
+    - cron: "35 9 * * 1-6"    # 3:05 PM IST – India 3 PM reminders
+    - cron: "35 16 * * 1-6"   # 9:35 AM PT  – Canada staff + Surrey Canada branch report
+    - cron: "5 22 * * 1-6"    # 3:05 PM PT  – Canada 3 PM reminders
+    - cron: "5 1 * * 0,2-6"   # 6:05 PM PT  – Boss report (Mon–Sat PT)
+  push:                      # TEMPORARY test trigger – removed after testing
+    paths: [".github/test-trigger"]
+  workflow_dispatch:
+    inputs:
+      what: {description: "all | india-staff | india-3pm | canada-staff | canada-3pm | boss", required: true, default: all}
+      day:  {description: "report day YYYY-MM-DD (optional)", required: false, default: ""}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: surrey-copy-${{ github.event.schedule || inputs.what || 'push' }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      list: ${{ steps.p.outputs.list }}
+    steps:
+      - id: p
+        run: |
+          case "${{ github.event.schedule }}" in
+            "5 4 * * 1-6")    L='["staff --office india"]' ;;
+            "35 9 * * 1-6")   L='["reminder --office india"]' ;;
+            "35 16 * * 1-6")  L='["staff --office canada"]' ;;
+            "5 22 * * 1-6")   L='["reminder --office canada"]' ;;
+            "5 1 * * 0,2-6")  L='["boss"]' ;;
+            *) case "${{ inputs.what || 'all' }}" in
+                 india-staff)  L='["staff --office india"]' ;;
+                 india-3pm)    L='["reminder --office india"]' ;;
+                 canada-staff) L='["staff --office canada"]' ;;
+                 canada-3pm)   L='["reminder --office canada"]' ;;
+                 boss)         L='["boss"]' ;;
+                 *)            L='["staff --office india","reminder --office india","staff --office canada","reminder --office canada","boss"]' ;;
+               esac ;;
+          esac
+          echo "list=$L" >> $GITHUB_OUTPUT
+
+  copy:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        cmd: ${{ fromJson(needs.plan.outputs.list) }}
+    defaults: {run: {working-directory: worker}}
+    env:
+      SUPABASE_URL: ${{ vars.SUPABASE_URL || 'https://pjwuyoyaniobllmtulbh.supabase.co' }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -r requirements.txt
+      - name: Send copies to Mannveer
+        run: |
+          D="${{ inputs.day }}"
+          python src/run.py ${{ matrix.cmd }} --copy ${D:+--day $D}
