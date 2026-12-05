@@ -383,8 +383,9 @@ def staff_email(d):
             "Close or reschedule every <b>overdue task</b>."]))
     P = d.get("pending",[])
     if P:
-        rows = [(p["name"], f'{p.get("source","")} · {p.get("arrived","")}', CRM_BASE+"Leads/"+p["id"]) for p in P[:40]]
-        body += section(h(f"📋 Pending leads ({len(P)}): no call, note or scheduled call", RED) + link_table(("Lead","Source · Arrived"), rows, max(0,len(P)-40)))
+        cap = int(d.get("pending_cap", 40))   # keep emails under ~45 KB (runbook 5.7)
+        rows = [(p["name"], f'{p.get("source","")} · {p.get("arrived","")}', CRM_BASE+"Leads/"+p["id"]) for p in P[:cap]]
+        body += section(h(f"📋 Pending leads ({len(P)}): no call, note or scheduled call", RED) + link_table(("Lead","Source · Arrived"), rows, max(0,len(P)-cap)))
     O = d.get("overdue_items",[])
     if O:
         rows = [(o["subject"], f'Due {o["due"]} · {o["days"]} day(s) late', CRM_BASE+o.get("module","Tasks")+"/"+o["id"]) for o in O]

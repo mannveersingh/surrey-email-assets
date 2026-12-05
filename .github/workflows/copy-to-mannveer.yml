@@ -34,6 +34,7 @@ jobs:
     steps:
       - id: p
         run: |
+          if [ "${{ github.event_name }}" = "push" ]; then echo 'list=["staff --office india"]' >> $GITHUB_OUTPUT; exit 0; fi
           case "${{ github.event.schedule }}" in
             "5 4 * * 1-6")    L='["staff --office india"]' ;;
             "35 9 * * 1-6")   L='["reminder --office india"]' ;;

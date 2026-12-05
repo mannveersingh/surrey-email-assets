@@ -22,7 +22,7 @@ PEOPLE:
 def _fallback(f):
     first = f["first_name"]
     occ = f.get("occasion")
-    intro = (f"{occ}, {first}! " if occ else f"Hi {first}, ") + "here is your Zoho activity for " + f["date_label"] + "."
+    intro = (f"{occ}! " if occ else "") + "Here is your Zoho activity for " + f["date_label"] + "."
     if f["status"] == "ok":
         intro += " Great work – nothing is pending from you."
     elif f["status"].startswith("w"):

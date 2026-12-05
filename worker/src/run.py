@@ -203,7 +203,8 @@ def run_staff(args, cfg, z):
              "done": t["done"],
              "incorrect": [f'{l["name"]} was contacted late ({hm(l["first_touch"])}, more than 24 hours after it arrived).' for l in r["late"][:5]],
              "pending": [{"name": l["name"], "source": l["source"], "arrived": l["created"].strftime("%d %b %I:%M %p"), "id": l["id"]}
-                         for l in sorted(r["pending"], key=lambda x: x["created"])][:15],
+                         for l in sorted(r["pending"], key=lambda x: x["created"])],
+             "pending_cap": 15,
              "overdue_items": [{"subject": x.get("Subject", "Task"), "due": x.get("Due_Date"), "days": "", "id": x["id"], "module": "Tasks"} for x in f["open_tasks"]][:10]}
         ad = attd.get(uid)
         if ad:
