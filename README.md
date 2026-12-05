@@ -52,6 +52,24 @@ See `templates/previews/` for sample emails (made-up data).
 
 ---
 
+## Daily copy to Mannveer (to forward)
+
+Workflow **Daily copy of all emails to Mannveer** sends every email ONLY to mannveer@surreyic.com,
+with `[COPY]` in the subject and a blue box at the top: *"COPY FOR MANNVEER – please forward · To … · CC …"*.
+It never emails staff and never changes warning levels.
+
+| Copy | Time |
+|---|---|
+| India staff + Ludhiana + Karnal branch reports | 9:35 AM IST |
+| India 3 PM reminders | 3:05 PM IST |
+| Canada staff + Surrey Canada branch report | 9:35 AM PT |
+| Canada 3 PM reminders | 3:05 PM PT |
+| Boss report | 6:05 PM PT |
+
+Run by hand: Actions → *Daily copy…* → Run workflow → `what` = all / india-staff / india-3pm / canada-staff / canada-3pm / boss.
+
+**Cost: free.** This repo is public, so GitHub-hosted runners have no minute charges.
+
 ## Folders
 
 ```
