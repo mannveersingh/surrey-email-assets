@@ -12,6 +12,8 @@ on:
     - cron: "35 16 * * 1-6"   # 9:35 AM PT  – Canada staff + Surrey Canada branch report
     - cron: "5 22 * * 1-6"    # 3:05 PM PT  – Canada 3 PM reminders
     - cron: "5 1 * * 0,2-6"   # 6:05 PM PT  – Boss report (Mon–Sat PT)
+  push:                      # TEMPORARY test trigger – removed after testing
+    paths: [".github/test-trigger"]
   workflow_dispatch:
     inputs:
       what: {description: "all | india-staff | india-3pm | canada-staff | canada-3pm | boss", required: true, default: all}
@@ -32,6 +34,7 @@ jobs:
     steps:
       - id: p
         run: |
+          if [ "${{ github.event_name }}" = "push" ]; then echo 'list=["staff --office india"]' >> $GITHUB_OUTPUT; exit 0; fi
           case "${{ github.event.schedule }}" in
             "5 4 * * 1-6")    L='["staff --office india"]' ;;
             "35 9 * * 1-6")   L='["reminder --office india"]' ;;

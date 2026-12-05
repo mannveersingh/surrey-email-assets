@@ -257,15 +257,40 @@ def attendance_block(a, strict=False):
         html_ += f'<p style="margin:8px 0 0;font-size:12.5px;color:{GREY};">Recorded as a half day.</p>'
     return h("🕘 Your attendance") + html_
 
-def justification_block(j):
-    """j: {deals_open, closest[list of names]} – shown when the person retained 0 on the report day."""
+def justification_block(j, first=""):
+    """Shown when a counselor was present but retained 0 clients on the report day.
+    j: {leads_assigned, leads_created, calls, notes, mtd, goal, closest[names]} (all optional)."""
     if not j: return ""
+    la, lc, ca = j.get("leads_assigned"), j.get("leads_created"), j.get("calls")
+    def stat(n, label, col):
+        return (f'<td align="center" style="padding:10px 4px;background:#fff;border:1px solid {LINE};border-radius:8px;{FONT}">'
+                f'<div style="font-size:20px;font-weight:800;color:{col};">{E(n)}</div><div style="font-size:10.5px;color:{GREY};margin-top:2px;">{label}</div></td>')
+    stats = ""
+    if la is not None:
+        stats = (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="6" style="table-layout:fixed;margin:10px 0 6px;"><tr>'
+                 + stat(la, "Leads assigned", DEEP) + stat(lc or 0, "Leads created", DEEP) + stat(ca or 0, "Calls made", DEEP)
+                 + stat(0, "Retained", RED) + '</tr></table>')
+    parts = []
+    if la is not None:
+        parts.append(f"{la} lead{'s' if la != 1 else ''} assigned to you")
+        if lc: parts.append(f"{lc} lead{'s' if lc != 1 else ''} you created")
+    got = (" and ".join(parts)) if parts else "leads to work on"
+    calls_txt = f" You made <b>{ca}</b> call{'s' if ca != 1 else ''}," if ca is not None else ""
+    line = (f'Yesterday you had <b>{got}</b>.{calls_txt} but <b style="color:{RED};">no client was retained</b>.')
+    mtd = ""
+    if j.get("goal"):
+        mtd = f'<br>This month so far: <b>{j.get("mtd", 0)}</b> retained of your goal of <b>{j["goal"]}</b>.'
     near = ""
     if j.get("closest"):
         near = "<br>Clients closest to payment in your list: <b>" + ", ".join(E(x) for x in j["closest"][:3]) + "</b>."
-    return alert(f'<b style="color:{RED};font-size:14px;">💬 No client retained yesterday – justification needed</b><br>'
-                 f'Please <b>reply to this email today</b> with: (1) why no payment was confirmed yesterday, '
-                 f'(2) which clients you expect to retain this week, and (3) what is blocking them (documents, price, decision, follow-up).{near}')
+    ask = (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:10px;font-size:13px;line-height:1.6;">'
+           f'<tr><td width="24" valign="top" style="color:{RED};font-weight:800;">1</td><td style="padding-bottom:6px;">Why was no payment confirmed yesterday?</td></tr>'
+           f'<tr><td width="24" valign="top" style="color:{RED};font-weight:800;">2</td><td style="padding-bottom:6px;">Which clients will you retain this week? (names)</td></tr>'
+           f'<tr><td width="24" valign="top" style="color:{RED};font-weight:800;">3</td><td>What is blocking them – documents, price, decision or follow-up – and what will you do today?</td></tr></table>')
+    return (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid {LINE};border-left:5px solid {RED};border-radius:10px;background:#FDF2F2;">'
+            f'<tr><td style="padding:16px 18px;{FONT}font-size:13.5px;line-height:1.7;">'
+            f'<div style="font-size:15px;font-weight:800;color:{RED};">💬 Retainment check – justification needed</div>'
+            f'{stats}{line}{mtd}{near}<br><b>Reply to this email today</b> and answer these 3 questions:{ask}</td></tr></table>')
 
 def trend_chart(t):
     """t: [{day:'Mon', calls:int, retained:int}] – last 6 working days, oldest first."""
@@ -323,7 +348,7 @@ def staff_email(d):
     if d.get("attendance"):
         body += section(attendance_block(d["attendance"], strict))
     if d.get("justify"):
-        body += section(justification_block(d["justify"]))
+        body += section(justification_block(d["justify"], d.get("first_name","")))
     if wb and wb.get("came_in"):
         body += section(h("📥 While you were away") + numbered(wb["came_in"]))
     if d.get("week"):

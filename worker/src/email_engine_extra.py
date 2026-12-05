@@ -154,10 +154,24 @@ def branch_email(d):
         body += section(h("🕘 Attendance – check-in and check-out") + f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:12px;border:1px solid {LINE};border-collapse:separate;border-radius:8px;overflow:hidden;"><tr style="{GRAD}color:#fff;"><td style="padding:8px;font-weight:700;">Team member</td><td align="center" style="padding:8px;font-weight:700;">Check-in</td><td align="center" style="padding:8px;font-weight:700;">Check-out</td><td style="padding:8px;font-weight:700;">Note</td></tr>{ar}</table>'
                         + f'<p style="margin:6px 0 0;font-size:11.5px;color:{GREY};">Red = missing in Zoho People. Each person with a missing check-in or check-out has been asked for the reason in their own email (unless it was an approved half day). Please make sure they regularize it today.</p>')
     if d.get("zero_retained"):
-        body += section(alert(f'<b style="color:{RED};font-size:14px;">💬 No retainment on the report day – justification needed</b><br>'
-                              f'These team members were present but retained no client: <b>{", ".join(E(x) for x in d["zero_retained"])}</b>.<br>'
-                              f'Each of them has been asked to reply with a justification. <b>Please reply to this email with your own justification for the branch</b>: '
-                              f'why no payment was confirmed, which clients are expected to retain this week, and what you will do today to close them.'))
+        zr = d["zero_retained"]
+        rows = ""
+        for i, x in enumerate(zr):
+            x = x if isinstance(x, dict) else {"name": x}
+            rows += (f'<tr style="background:{SOFT if i % 2 else "#fff"};"><td style="padding:8px;border-bottom:1px solid {LINE};font-weight:600;">{E(x["name"])}</td>'
+                     + "".join(f'<td align="center" style="padding:8px;border-bottom:1px solid {LINE};">{E(x.get(k, "–"))}</td>' for k in ("leads_assigned", "leads_created", "calls"))
+                     + f'<td align="center" style="padding:8px;border-bottom:1px solid {LINE};color:{RED};font-weight:800;">0</td>'
+                     + f'<td align="center" style="padding:8px;border-bottom:1px solid {LINE};">{E(x.get("mtd", "–"))}</td></tr>')
+        tbl = (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="tbl" style="font-size:12px;border:1px solid {LINE};border-collapse:separate;border-radius:8px;overflow:hidden;background:#fff;margin:10px 0;">'
+               f'<tr style="{GRAD}color:#fff;"><td style="padding:8px;font-weight:700;">Counselor</td><td align="center" style="padding:8px;font-weight:700;">Leads assigned</td>'
+               f'<td align="center" style="padding:8px;font-weight:700;">Leads created</td><td align="center" style="padding:8px;font-weight:700;">Calls</td>'
+               f'<td align="center" style="padding:8px;font-weight:700;">Retained</td><td align="center" style="padding:8px;font-weight:700;">Month</td></tr>{rows}</table>')
+        body += section(alert(f'<b style="color:{RED};font-size:14px;">💬 Retainment check – justification needed ({len(zr)})</b><br>'
+                              f'These counselors were present and had leads to work on, but retained <b>no client</b> on the report day:'
+                              + tbl +
+                              f'Each of them has been asked in their own email to reply with a justification. '
+                              f'<b>Please reply to this email with the branch justification</b>: why no payment was confirmed, '
+                              f'which clients will be retained this week, and what you will do today to close them.'))
     # D
     body += section(alert('<b style="color:' + RED + ';font-size:14px;">D. Your action plan for today</b><br>' + "<br>".join(f"<b>{i}.</b> {x}" for i, x in enumerate(d["actions"], 1))))
     if d.get("support"):
@@ -167,6 +181,38 @@ def branch_email(d):
     return shell(f"Branch Manager Daily Report – {br}", E(d["date_label"]), body, 680)
 
 ratika_email = branch_email  # backwards compatible name
+
+# ---------------------------------------------------------------- 7 AM WARNING PREVIEW (Mannveer only)
+def preview_email(d):
+    """d: date_label, send_label ('~9:44 AM'), warn[{name, branch, from, to, items[{name, detail, module, id}]}],
+    rem[{name, branch, note, items[...]}], other[str]"""
+    W, R_, O = d.get("warn", []), d.get("rem", []), d.get("other", [])
+    body = kpis([(len(W), "Will get a warning", RED if W else GREEN), (len(R_), "Reminder only", AMBER if R_ else GREEN),
+                 (len(O), "Clean / absent / grace", GREEN)])
+    body += section(f'<p style="margin:0 0 10px;">Hi <b>Mannveer</b>,</p><p style="margin:0;">This is what today\'s staff run will send at '
+                    f'<b>{E(d.get("send_label", "9:30 AM"))}</b>, based on live CRM data for report day <b>{E(d["date_label"])}</b>. '
+                    f'Reply before the run to change anything.</p>')
+    def items(xs):
+        return "".join(f'<div style="font-size:12px;margin-top:3px;">• <a href="{E(url(x["module"], x["id"]))}" style="color:{RED};font-weight:600;text-decoration:none;">{E(x["name"])}</a> <span style="color:{GREY};">– {E(x["detail"])}</span></div>' for x in xs[:8])
+    if W:
+        rows = "".join(f'<tr style="background:{"#FDF2F2" if i % 2 == 0 else "#fff"};"><td valign="top" style="padding:10px;border-bottom:1px solid {LINE};"><b>{E(w["name"])}</b>'
+                       f'<div style="font-size:11px;color:{GREY};">{E(w.get("branch", ""))}</div></td>'
+                       f'<td valign="top" style="padding:10px;border-bottom:1px solid {LINE};white-space:nowrap;">{badge(w["from"], "info")}<br>↓<br>{badge(w["to"], "w")}</td>'
+                       f'<td valign="top" style="padding:10px;border-bottom:1px solid {LINE};">{items(w.get("items", []))}</td></tr>' for i, w in enumerate(W))
+        body += section(h("⚠️ Will get a WARNING", RED) + f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="tbl" style="font-size:13px;border:1px solid {LINE};border-collapse:separate;border-radius:8px;overflow:hidden;">'
+                        f'<tr style="{GRAD}color:#fff;"><td style="padding:9px 10px;font-weight:700;">Team member</td><td style="padding:9px 10px;font-weight:700;">Level</td><td style="padding:9px 10px;font-weight:700;">Uncleared 3 PM items</td></tr>{rows}</table>')
+    else:
+        body += section(h("⚠️ Will get a WARNING", GREEN) + f'<p style="margin:0;color:{GREEN};font-weight:700;">✔ Nobody gets a warning today.</p>')
+    if R_:
+        rows = "".join(f'<tr style="background:{SOFT if i % 2 else "#fff"};"><td valign="top" style="padding:10px;border-bottom:1px solid {LINE};"><b>{E(r["name"])}</b>'
+                       f'<div style="font-size:11px;color:{GREY};">{E(r.get("branch", ""))}</div></td><td valign="top" style="padding:10px;border-bottom:1px solid {LINE};">'
+                       f'{E(r.get("note", ""))}{items(r.get("items", []))}</td></tr>' for i, r in enumerate(R_))
+        body += section(h("🔔 Reminder only", AMBER) + f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="tbl" style="font-size:13px;border:1px solid {LINE};border-collapse:separate;border-radius:8px;overflow:hidden;">'
+                        f'<tr style="{GRAD}color:#fff;"><td style="padding:9px 10px;font-weight:700;">Team member</td><td style="padding:9px 10px;font-weight:700;">Reason</td></tr>{rows}</table>')
+    if O:
+        body += section(h("✅ Clean / grace / absent", GREEN) + f'<p style="margin:0;font-size:13px;line-height:1.8;">{"<br>".join(E(x) for x in O)}</p>')
+    body += section(f'<p style="margin:6px 0 22px;font-size:12px;color:{GREY};">Preview from live CRM data. Nothing has been sent to staff yet.</p>')
+    return shell("Warning Preview – India", E(d["date_label"]), body, 640)
 
 if __name__ == "__main__":
     mode, src, out = sys.argv[1], sys.argv[2], sys.argv[3]

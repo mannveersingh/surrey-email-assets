@@ -38,8 +38,9 @@ Monday–Saturday only. Sundays and office holidays are skipped.
 - 🕘 **Attendance**: check-in time, check-out time, hours. If check-in **or** check-out is missing
   (and it was not an approved half day) the email asks the person to reply with the reason
   and apply a regularization.
-- 💬 **Justification** when a counselor retained 0 clients that day (why, who they expect to retain
-  this week, what is blocking). OTC staff are not asked.
+- 💬 **Retainment check** when a counselor retained 0 clients: *"Yesterday you had 8 leads assigned to you
+  and 3 leads you created. You made 24 calls, but no client was retained"* + month vs goal, and 3 questions
+  to answer by reply (why, who will retain this week, what is blocking). OTC staff are not asked.
 - 🎂 Birthday / 🏅 work-anniversary banner, festival banner (Diwali, Christmas, Vaisakhi, Canada Day…)
 - Monthly goal ring and 6-day trend chart (when the data is given)
 - Warning ladder, pending leads and overdue items with direct CRM links
@@ -48,7 +49,22 @@ Monday–Saturday only. Sundays and office holidays are skipped.
 Branch reports add an **attendance table** (who missed check-in / check-out) and a
 **"no retainment – justification needed"** list for the branch manager.
 
-See `templates/previews/` for sample emails (made-up data).
+### All email templates (sample data)
+Open the HTML in a browser, or look at the screenshots (desktop + phone).
+
+| Email | HTML | Desktop | Phone |
+|---|---|---|---|
+| Staff daily – reminder, missing check-out, retainment justification, goal, 6-day chart | [html](templates/previews/staff_reminder_justification.html) | [png](templates/screenshots/staff_reminder_justification_desktop.png) | [png](templates/screenshots/staff_reminder_justification_phone.png) |
+| Staff daily – all clear + birthday | [html](templates/previews/staff_all_clear_birthday.html) | [png](templates/screenshots/staff_all_clear_birthday_desktop.png) | [png](templates/screenshots/staff_all_clear_birthday_phone.png) |
+| Staff daily – Warning 1 (strict) | [html](templates/previews/staff_warning_strict.html) | [png](templates/screenshots/staff_warning_strict_desktop.png) | [png](templates/screenshots/staff_warning_strict_phone.png) |
+| 3 PM pending reminder | [html](templates/previews/reminder_3pm.html) | [png](templates/screenshots/reminder_3pm_desktop.png) | [png](templates/screenshots/reminder_3pm_phone.png) |
+| Branch manager report | [html](templates/previews/branch_manager.html) | [png](templates/screenshots/branch_manager_desktop.png) | [png](templates/screenshots/branch_manager_phone.png) |
+| Boss report | [html](templates/previews/boss_report.html) | [png](templates/screenshots/boss_report_desktop.png) | [png](templates/screenshots/boss_report_phone.png) |
+| 7 AM warning preview (Mannveer) | [html](templates/previews/warning_preview.html) | [png](templates/screenshots/warning_preview_desktop.png) | [png](templates/screenshots/warning_preview_phone.png) |
+
+Rebuild them after a design change: `python worker/tools/build_previews.py`
+
+![Staff email](templates/screenshots/staff_reminder_justification_phone.png)
 
 ---
 
@@ -75,8 +91,9 @@ Run by hand: Actions → *Daily copy…* → Run workflow → `what` = all / ind
 ```
 README.md                       this file
 surrey-logo-300.png / -600.png  logo used inside every email (raw GitHub URL – do not move)
-templates/previews/             sample HTML of the staff and branch emails (fake data)
-samples/                        sample JSON used to build the previews
+templates/previews/             sample HTML of EVERY email (fake data)
+templates/screenshots/          desktop + phone screenshots of every email
+worker/tools/build_previews.py  rebuilds the previews
 worker/                         the backup sender (Python)
   src/email_engine.py           staff + boss email templates
   src/email_engine_extra.py     3 PM reminder + branch manager templates

@@ -135,6 +135,46 @@ def is_holiday_today(cfg, office):
     now = datetime.now(ZoneInfo(o["tz"]))
     return now.weekday() == 6 or now.date().isoformat() in o.get("holidays", [])
 
+# ------------------------------------------------------------------ CHARTS / GOALS
+def working_days_back(cfg, office, day, n):
+    """The report day and the n-1 working days before it (Mon–Sat, skip holidays), oldest first."""
+    hol = set(cfg["offices"][office].get("holidays", []))
+    d = datetime.strptime(day, "%Y-%m-%d").date(); out = []
+    while len(out) < n:
+        if d.weekday() != 6 and d.isoformat() not in hol:
+            out.append(d)
+        d -= timedelta(days=1)
+    return out[::-1]
+
+def charts_and_goals(z, cfg, office, day, users):
+    """Per user: 6-day trend {day, calls, retained}, month-to-date retained, personal goal. Read-only queries."""
+    tz = ZoneInfo(cfg["offices"][office]["tz"])
+    days = working_days_back(cfg, office, day, 6)
+    first = datetime.strptime(day, "%Y-%m-%d").date().replace(day=1)
+    lo = min(days[0], first)
+    deals = z.coql(f"select Counselor_Owner, Date_Confirmation from Deals where (Date_Confirmation between '{lo}' and '{day}' and Initial_Payment_Confirmation = 'Yes')")
+    a = D.iso(datetime.combine(days[0], dtime(0), tz)); b = D.iso(datetime.combine(days[-1], dtime(23, 59, 59), tz))
+    per_branch = {}
+    for u in users:
+        if "otc" not in u["role"].lower():
+            per_branch[u["branch"]] = per_branch.get(u["branch"], 0) + 1
+    out = {}
+    for u in users:
+        calls = z.coql(f"select Call_Start_Time, Call_Duration, Call_Type, Outgoing_Call_Status from Calls where (Owner = '{u['id']}' and Call_Start_Time between '{a}' and '{b}')")
+        made = {}
+        for c in calls:
+            if c.get("Call_Duration") and c.get("Call_Type") != "Missed" and c.get("Outgoing_Call_Status") != "Cancelled":
+                k = D.P(c["Call_Start_Time"]).astimezone(tz).date()
+                made[k] = made.get(k, 0) + 1
+        mine = [x for x in deals if (x.get("Counselor_Owner") or {}).get("id") == u["id"]]
+        trend = [{"day": d.strftime("%a"), "calls": made.get(d, 0),
+                  "retained": sum(1 for x in mine if x["Date_Confirmation"] == d.isoformat())} for d in days]
+        mtd = sum(1 for x in mine if x["Date_Confirmation"] >= first.isoformat())
+        tgt = cfg["branch_managers"][u["branch"]]["target"]
+        goal = math.ceil(tgt / max(1, per_branch.get(u["branch"], 1))) if "otc" not in u["role"].lower() else 0
+        out[u["id"]] = {"trend": trend, "mtd": mtd, "goal": goal, "target": tgt}
+    return out
+
 # ------------------------------------------------------------------ STAFF + BRANCH
 def run_staff(args, cfg, z):
     office = args.office
@@ -150,6 +190,10 @@ def run_staff(args, cfg, z):
     facts = D.collect(z, cfg, office, day, users)
     if not users or sum(len(f["leads"]) for f in facts.values()) == 0:
         raise SystemExit("CRM data looks empty – nothing sent")
+    try:
+        cg = charts_and_goals(z, cfg, office, day, users)
+    except Exception as e:
+        print("Charts skipped:", e); cg = {}
     sign = D.sign_times(z, cfg, office, day, users)
     strike = S.load("strike_log.json", {})
     log3 = S.load("three_pm_log.json", {}).get(day, {}).get(office)
@@ -209,8 +253,14 @@ def run_staff(args, cfg, z):
         ad = attd.get(uid)
         if ad:
             d["attendance"] = ad
+        g = cg.get(uid) or {}
+        if g:
+            d["trend"] = g["trend"]
+            d["progress"] = {"my_mtd": g["mtd"], "target": g["target"], "branch": u["branch"].replace("_", " ").title(),
+                             **({"my_goal": g["goal"]} if g.get("goal") else {})}
         if not f["retained"] and "otc" not in u["role"].lower():
-            d["justify"] = {"closest": []}
+            d["justify"] = {"leads_assigned": len(f["leads_in"]), "leads_created": len(f["leads_new"]), "calls": len(f["made"]),
+                            "mtd": g.get("mtd", 0), "goal": g.get("goal", 0), "closest": []}
         sd = dates.get(u["email"]) or {}
         d.update(send_date=send_date, birthday=sd.get("birthday"), joined=sd.get("joined"))
         d["tips"] = t["tips"] + ([] if any("24 hours" in x for x in t["tips"]) else ["Please contact every lead created or assigned to you within 24 hours."])
@@ -278,7 +328,9 @@ def run_branch(args, cfg, z, office, day, results, att, attd=None):
                               "status": "Missing " + miss, "note": "Reason asked in staff email"})
         if arows:
             d["attendance_rows"] = arows
-        d["zero_retained"] = [r["user"]["full_name"] for r in rs if r["present"] and not r["f"]["retained"] and "otc" not in r["user"]["role"].lower()]
+        d["zero_retained"] = [{"name": r["user"]["full_name"], "leads_assigned": len(r["f"]["leads_in"]), "leads_created": len(r["f"]["leads_new"]),
+                               "calls": len(r["f"]["made"]), "mtd": sum(1 for x in mine if x["Counselor_Owner"]["id"] == r["user"]["id"])}
+                              for r in rs if r["present"] and not r["f"]["retained"] and "otc" not in r["user"]["role"].lower()]
         send(z, cfg, f"branch:{br}:{day}", m["to"], f'Branch Manager Daily Report – {d["branch"]} – {label(day)}',
              EX.branch_email(d), ",".join(cfg["branch_report_cc"]), args, o["tz"], d["branch"].split()[0])
 
@@ -340,20 +392,15 @@ def run_preview(args, cfg, z):
         misses = R.serious_misses(cfg, office, day, facts[uid], logged, set(o.get("holidays", [])))
         old = (strike.get(uid) or {}).get("level", 0)
         st, status, lab, note = R.decide(cfg, uid, day, strike.get(uid), misses, att.get(uid) in ("Present", "Not found", "Unknown"))
-        links = "<br>".join(f'<a href="{EX.url(m["module"], m["id"])}">{m["name"]}</a> – {m["detail"]}' for m in misses[:8])
+        its = [{"name": m["name"], "detail": m["detail"], "module": m["module"], "id": m["id"]} for m in misses]
+        br = u["branch"].replace("_", " ").title()
         if status.startswith("w"):
-            warn.append(f'<tr><td><b>{u["full_name"]}</b><br><small>{u["branch"].title()}</small></td><td>{R.LEVEL_TXT.get(old, old)} → <b>{lab}</b></td><td>{links}</td></tr>')
+            warn.append({"name": u["full_name"], "branch": br, "from": R.LEVEL_TXT.get(old, str(old)), "to": lab, "items": its})
         elif status == "rem":
-            rem.append(f'<tr><td>{u["full_name"]}</td><td>{note}</td><td>{links}</td></tr>')
+            rem.append({"name": u["full_name"], "branch": br, "note": note, "items": its})
         else:
-            other.append(f'{u["full_name"]} ({lab.lower()})')
-    css = 'style="width:100%;border-collapse:collapse;font:13px Arial" border="1" cellpadding="6"'
-    html = (f'<div style="font:14px Arial;max-width:640px"><h3 style="color:#8A0F17">Warning preview – India – report day {label(day)}</h3>'
-            f'<p><b>At ~9:44 AM today: {len(warn)} warning(s) and {len(rem)} reminder(s).</b></p>'
-            f'<h4>Will get a WARNING</h4><table {css}>{"".join(warn) or "<tr><td>Nobody</td></tr>"}</table>'
-            f'<h4>Reminder only</h4><table {css}>{"".join(rem) or "<tr><td>Nobody</td></tr>"}</table>'
-            f'<h4>Clean / grace / absent</h4><p>{", ".join(other)}</p>'
-            f'<p style="color:#5F6670;font-size:12px">Preview from live CRM data. Reply to change anything before 9:30 AM.</p></div>')
+            other.append(f'{u["full_name"]} – {lab.lower()}')
+    html = EX.preview_email({"date_label": label(day), "send_label": "~9:44 AM IST", "warn": warn, "rem": rem, "other": other})
     send(z, cfg, f"preview:{day}", cfg["test_to"], f"Warning preview – India – report day {label(day)}", html, None, args, o["tz"], "India")
 
 # ------------------------------------------------------------------ 6 PM PT BOSS REPORT
