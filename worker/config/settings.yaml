@@ -49,6 +49,22 @@ personal_targets:
   "1126240000001584001": 20   # Payal Jain
   "1126240000018776001": 10   # Indresh Kaur Gill
   "1126240000018708035": 10   # Nisha Kumari
+# Short deadline target (set by Mannveer 7 Dec 2026): retained from `start` up to `deadline` (Date_Confirmation,
+# Counselor_Owner). Shown at the top of every 9:30 email until the report day passes the deadline.
+# If not achieved by the deadline, management will take action or issue a warning.
+deadline_target:
+  start: "2026-12-01"
+  deadline: "2026-12-10"
+  targets:
+    "1126240000001269033": 17   # Alisha Garg
+    "1126240000001407001": 17   # Manisha Rajput
+    "1126240000001313001": 17   # Gurbakshish Singh
+    "1126240000004401001": 17   # Simranjeet Kaur Thandi
+    "1126240000007982031": 17   # Shivani Battu
+    "1126240000018776001": 5    # Indresh Kaur Gill
+    "1126240000001581001": 7    # Palak Rajput
+    "1126240000001584001": 5    # Payal Jain
+    "1126240000004412003": 7    # Simranjeet Kaur Gill
 branch_report_cc: ["bsidhu@surreyic.com", "gsidhu@surreyic.ca"]
 boss_to: ["bsidhu@surreyic.com", "gsidhu@surreyic.ca"]
 ludhiana_staff_cc: ratika@surreyic.ca        # CC on Ludhiana staff emails only

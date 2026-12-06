@@ -153,6 +153,28 @@ def branch_email(d):
                    f'<td style="padding:7px;border-bottom:1px solid {LINE};font-size:11px;color:{GREY};">{E(r.get("note",""))}</td></tr>')
         body += section(h("🕘 Attendance – check-in and check-out") + f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:12px;border:1px solid {LINE};border-collapse:separate;border-radius:8px;overflow:hidden;"><tr style="{GRAD}color:#fff;"><td style="padding:8px;font-weight:700;">Team member</td><td align="center" style="padding:8px;font-weight:700;">Check-in</td><td align="center" style="padding:8px;font-weight:700;">Check-out</td><td style="padding:8px;font-weight:700;">Note</td></tr>{ar}</table>'
                         + f'<p style="margin:6px 0 0;font-size:11.5px;color:{GREY};">Red = missing in Zoho People. Each person with a missing check-in or check-out has been asked for the reason in their own email (unless it was an approved half day). Please make sure they regularize it today.</p>')
+    if d.get("deadline_rows"):
+        D_ = d["deadline_rows"]; lab = D_[0]["deadline_label"]; final = D_[0].get("final")
+        rows = ""
+        for i, x in enumerate(D_):
+            need = max(0, x["target"] - x["done"]); ok = need == 0
+            st = (f'<b style="color:{GREEN};">Achieved</b>' if ok else
+                  (f'<b style="color:{RED};">NOT achieved</b>' if final else f'<b style="color:{RED};">{x.get("per_day", need)}/day needed</b>'))
+            rows += (f'<tr style="background:{SOFT if i % 2 else "#fff"};"><td style="padding:8px;border-bottom:1px solid {LINE};font-weight:600;">{E(x["name"])}</td>'
+                     f'<td align="center" style="padding:8px;border-bottom:1px solid {LINE};">{x["target"]}</td>'
+                     f'<td align="center" style="padding:8px;border-bottom:1px solid {LINE};font-weight:800;color:{GREEN if ok else DEEP};">{x["done"]}</td>'
+                     f'<td align="center" style="padding:8px;border-bottom:1px solid {LINE};">{need}</td>'
+                     f'<td style="padding:8px;border-bottom:1px solid {LINE};font-size:11px;">{st}</td></tr>')
+        tt = sum(x["target"] for x in D_); td = sum(x["done"] for x in D_)
+        dl = D_[0].get("days_left", 0)
+        head = (f"Final result for {E(lab)}." if final else
+                f"<b>{dl}</b> working day{'s' if dl != 1 else ''} left. Staff who do not reach their target by {E(lab)} will face management action or a warning.")
+        body += section(h(f"🎯 Retainment targets – by {E(lab)}", RED) +
+                        f'<p style="margin:0 0 10px;font-size:13px;">{head} Team: <b>{td}</b> / <b>{tt}</b> retained.</p>'
+                        f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="tbl" style="font-size:12px;border:1px solid {LINE};border-collapse:separate;border-radius:8px;overflow:hidden;">'
+                        f'<tr style="{GRAD}color:#fff;"><td style="padding:8px;font-weight:700;">Team member</td><td align="center" style="padding:8px;font-weight:700;">Target</td>'
+                        f'<td align="center" style="padding:8px;font-weight:700;">Retained</td><td align="center" style="padding:8px;font-weight:700;">Still needed</td>'
+                        f'<td style="padding:8px;font-weight:700;">Status</td></tr>{rows}</table>')
     if d.get("zero_retained"):
         zr = d["zero_retained"]
         rows = ""

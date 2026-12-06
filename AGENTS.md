@@ -86,6 +86,11 @@ call-these-3-first · time across Zoho apps (CRM + Sign) · pending leads (15 li
 birthday / work-anniversary / festival banner · personal sign-off.
 Samples of every email: `templates/previews/*.html`, screenshots in `templates/screenshots/`.
 
+### Deadline target – by 10 December 2026 (Mannveer, 7 Dec 2026, Ludhiana)
+Alisha, Manisha, Gurbakshish, Simranjeet Thandi, Shivani **17** · Palak, Simranjeet Gill **7** · Indresh, Payal **5**
+(retained from 1 Dec). Shown at the top of every 9:30 email until 10 Dec with the line "If this target is not achieved by
+10 December 2026, management will take action or issue a warning." Config: `worker/config/settings.yaml → deadline_target`.
+
 ### Personal monthly retainment targets (Mannveer, 5 Dec 2026)
 Alisha Garg, Gurbakshish Singh, Simranjeet Kaur Thandi, Manisha Rajput **45** · Palak Rajput (OTC) **25** ·
 Simranjeet Kaur Gill **21** · Payal Jain **20** · Indresh Kaur Gill, Nisha Kumari **10**.
@@ -138,5 +143,6 @@ Zoho Self Client (api-console.zoho.in) scopes: ZohoCRM.coql.READ, ZohoCRM.module
 ZohoPeople.attendance.READ, ZohoSign.documents.READ, ZohoMail.messages.CREATE, ZohoMail.messages.READ.
 
 ## 9. Change log
+- 2026-12-07 – 10 December deadline targets for Ludhiana (staff block + branch table).
 - 2026-12-05 – Repo created: templates, backup sender, daily copy workflow, runbook, personal targets,
   retainment-check justification, leads-vs-retained 6-day chart, Note from Mannveer, attendance block.

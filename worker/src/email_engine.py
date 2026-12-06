@@ -329,6 +329,36 @@ def trend_chart(t):
             f'<tr style="background:#fff;font-weight:800;"><td style="padding:8px 10px;">6-day total</td><td align="center">{tl}</td><td align="center">{tc}</td><td align="center" style="color:{GREEN};">{tr}</td></tr></table>'
             f'<p style="margin:6px 0 0;font-size:12px;color:{GREY};">From {tl} lead{"s" if tl != 1 else ""} you retained {tr} client{"s" if tr != 1 else ""} = <b>{conv}%</b>. Leads you got = leads assigned to you that day.</p>')
 
+def deadline_block(t):
+    """Short deadline target (e.g. 17 retained by 10 Dec). t: {target, done, deadline_label, days_left, need, per_day, final}"""
+    if not t: return ""
+    tg, dn = t["target"], t.get("done", 0); need = max(0, tg - dn)
+    pct = round(100 * dn / tg) if tg else 0
+    hit = need == 0
+    col = GREEN if hit else RED
+    bg, bd = ("#EEFAF2", GREEN) if hit else ("#FDF2F2", RED)
+    dl = t.get("days_left", 0); pdv = t.get("per_day", 0)
+    if hit:
+        msg = (f"<b>Target achieved – well done.</b> You have retained <b>{dn}</b> against your target of <b>{tg}</b> "
+               f"for {E(t['deadline_label'])}. Keep going – every extra client counts.")
+    elif t.get("final"):
+        msg = (f"<b>Target NOT achieved.</b> You retained <b>{dn}</b> of <b>{tg}</b> by {E(t['deadline_label'])}. "
+               f"As informed, this has been reported to management for action or a warning.")
+    else:
+        msg = (f"You must retain <b>{tg}</b> clients by <b>{E(t['deadline_label'])}</b>. So far: <b>{dn}</b>. "
+               f"You still need <b>{need}</b> in <b>{dl}</b> working day{'s' if dl != 1 else ''} – that is <b>{pdv} per day</b>.<br>"
+               f"<b style=\"color:{RED};\">If this target is not achieved by {E(t['deadline_label'])}, management will take action or issue a warning.</b>")
+    return (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:2px solid {bd};border-radius:12px;background:{bg};margin-top:14px;">'
+            f'<tr><td style="padding:14px 16px;{FONT}">'
+            f'<div style="font-size:11px;letter-spacing:1px;font-weight:800;color:{col};">🎯 RETAINMENT TARGET – BY {E(t["deadline_label"]).upper()}</div>'
+            f'<div style="margin:4px 0 6px;"><span style="font-size:32px;font-weight:800;color:{col};">{dn}</span>'
+            f'<span style="font-size:17px;color:{GREY};font-weight:700;"> / {tg} retained</span> <span style="font-size:12px;font-weight:800;color:{col};">{pct}%</span>'
+            + (f' &nbsp;<span style="display:inline-block;background:{RED};color:#fff;font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;">{dl} DAY{"S" if dl != 1 else ""} LEFT</span>' if not hit and not t.get("final") else "")
+            + f'</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="background:#EFE3E4;border-radius:7px;height:12px;font-size:0;line-height:0;">'
+            f'<div style="width:{max(2, min(pct, 100))}%;background:{col};height:12px;border-radius:7px;"></div></td></tr></table>'
+            f'<p style="margin:10px 0 0;font-size:13.5px;line-height:1.65;color:#374151;">{msg}</p>'
+            f'<p style="margin:6px 0 0;font-size:12px;color:{GREY};"><i>– Mannveer</i></p></td></tr></table>')
+
 def target_note(pr, strict=False):
     """Short coaching note from Mannveer that helps the person reach their monthly target."""
     goal = pr.get("my_goal"); mtd = pr.get("my_mtd", 0)
@@ -386,7 +416,8 @@ def staff_email(d):
     if wb:
         greet = f'Welcome back, <b>{E(d["first_name"])}</b>!'
         intro = f'You were away {E(wb.get("away",""))}. Here is what came in while you were away and where to start.'
-    body += section((occasion_box(occ) if occ else "") + f'<p style="margin:0 0 14px;">{greet}</p><p style="margin:0 0 16px;">{intro}</p>{box}')
+    body += section((occasion_box(occ) if occ else "") + f'<p style="margin:0 0 14px;">{greet}</p><p style="margin:0 0 16px;">{intro}</p>{box}'
+                    + deadline_block(d.get("deadline_target")))
     if d.get("attendance"):
         body += section(attendance_block(d["attendance"], strict))
     if d.get("justify"):

@@ -170,7 +170,10 @@ def charts_and_goals(z, cfg, office, day, users):
     hol = set(o.get("holidays", []))
     days_left = sum(1 for i in range(1, (last - dd).days + 1)
                     if (dd + timedelta(i)).weekday() != 6 and (dd + timedelta(i)).isoformat() not in hol)
-    lo = min(days[0], first)
+    dt_cfg = cfg.get("deadline_target") or {}
+    dt_start = datetime.strptime(dt_cfg["start"], "%Y-%m-%d").date() if dt_cfg.get("start") else first
+    dt_end = datetime.strptime(dt_cfg["deadline"], "%Y-%m-%d").date() if dt_cfg.get("deadline") else None
+    lo = min(days[0], first, dt_start)
     deals = z.coql(f"select Counselor_Owner, Date_Confirmation from Deals where (Date_Confirmation between '{lo}' and '{day}' and Initial_Payment_Confirmation = 'Yes')")
     a = D.iso(datetime.combine(days[0], dtime(0), tz)); b = D.iso(datetime.combine(days[-1], dtime(23, 59, 59), tz))
     out = {}
@@ -189,7 +192,17 @@ def charts_and_goals(z, cfg, office, day, users):
         mtd = sum(1 for x in mine if x["Date_Confirmation"] >= first.isoformat())
         goal = personal_goal(cfg, u, users)
         need = max(0, goal - mtd)
-        out[u["id"]] = {"trend": trend, "mtd": mtd, "goal": goal, "target": cfg["branch_managers"][u["branch"]]["target"],
+        dtg = {str(k): v for k, v in (dt_cfg.get("targets") or {}).items()}.get(u["id"])
+        deadline = None
+        if dtg and dt_end and dd <= dt_end:
+            done = sum(1 for x in mine if dt_start.isoformat() <= x["Date_Confirmation"] <= dd.isoformat())
+            left = sum(1 for i in range(1, (dt_end - dd).days + 1)
+                       if (dd + timedelta(i)).weekday() != 6 and (dd + timedelta(i)).isoformat() not in hol)
+            need_d = max(0, dtg - done)
+            deadline = {"target": dtg, "done": done, "deadline_label": f"{dt_end.day} December {dt_end.year}" if dt_end.month == 12 else dt_end.strftime("%d %B %Y"),
+                        "days_left": left, "need": need_d, "per_day": math.ceil(need_d / left) if left and need_d else need_d,
+                        "final": dd >= dt_end}
+        out[u["id"]] = {"deadline": deadline, "trend": trend, "mtd": mtd, "goal": goal, "target": cfg["branch_managers"][u["branch"]]["target"],
                         "days_left": days_left, "per_day": (math.ceil(need / days_left) if days_left and need else 0), "need": need}
     return out
 
@@ -272,6 +285,8 @@ def run_staff(args, cfg, z):
         if ad:
             d["attendance"] = ad
         g = cg.get(uid) or {}
+        if g.get("deadline"):
+            d["deadline_target"] = g["deadline"]
         if g:
             d["trend"] = g["trend"]
             d["progress"] = {"my_mtd": g["mtd"], "target": g["target"], "branch": u["branch"].replace("_", " ").title(),
@@ -294,10 +309,10 @@ def run_staff(args, cfg, z):
             hist.append({"day": day, "user": u["full_name"], "result": r["label"], "misses": [m["id"] for m in r["misses"]]})
     if not args.dry and not getattr(args, 'copy', False):
         S.save("strike_log.json", strike); S.save("strike_history.json", hist[-3000:])
-    run_branch(args, cfg, z, office, day, results, att, attd)
+    run_branch(args, cfg, z, office, day, results, att, attd, cg)
 
-def run_branch(args, cfg, z, office, day, results, att, attd=None):
-    attd = attd or {}
+def run_branch(args, cfg, z, office, day, results, att, attd=None, cg=None):
+    attd = attd or {}; cg = cg or {}
     o = cfg["offices"][office]
     dd = datetime.strptime(day, "%Y-%m-%d").date()
     first = dd.replace(day=1)
@@ -346,6 +361,10 @@ def run_branch(args, cfg, z, office, day, results, att, attd=None):
                               "status": "Missing " + miss, "note": "Reason asked in staff email"})
         if arows:
             d["attendance_rows"] = arows
+        drows = [{"name": r["user"]["full_name"], **cg[r["user"]["id"]]["deadline"]} for r in rs
+                 if (cg.get(r["user"]["id"]) or {}).get("deadline")]
+        if drows:
+            d["deadline_rows"] = sorted(drows, key=lambda x: x["done"] / max(1, x["target"]))
         d["zero_retained"] = [{"name": r["user"]["full_name"], "leads_assigned": len(r["f"]["leads_in"]), "leads_created": len(r["f"]["leads_new"]),
                                "calls": len(r["f"]["made"]), "mtd": sum(1 for x in mine if x["Counselor_Owner"]["id"] == r["user"]["id"])}
                               for r in rs if r["present"] and not r["f"]["retained"]
