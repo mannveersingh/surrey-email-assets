@@ -66,6 +66,14 @@ def retained_links(z):
     _RETAINED = ids
     return ids
 
+def converted_leads(z, A, B):
+    """Leads created between A and B that were already converted to a deal. Zoho's normal Leads query hides
+    converted leads, so without this a lead assigned and converted on the same day is not counted at all."""
+    try:
+        return z.coql(f"select Owner, Created_By, Created_Time from Leads where (Converted__s = true and Created_Time between '{A}' and '{B}')")
+    except Exception as e:
+        print("Converted leads skipped (query failed):", str(e)[:200]); return []
+
 def collect(z, cfg, office, day, users):
     """Per-user facts for the report day + live pending state."""
     o = cfg["offices"][office]; tz = o["tz"]
@@ -74,12 +82,15 @@ def collect(z, cfg, office, day, users):
     ws = datetime.combine(datetime.strptime(cfg["rules"]["warning_window_start"], "%Y-%m-%d"), dtime(0), ZoneInfo(tz))
     today = datetime.now(ZoneInfo(tz)).date().isoformat()
     skip = retained_links(z)          # runbook 4a.1: retained clients never count as overdue / pending
+    conv = converted_leads(z, A, B)   # converted leads still count as assigned / created that day
     res = {}
     for u in users:
         uid = u["id"]
         q = lambda s: z.coql(s.replace("{U}", uid).replace("{A}", A).replace("{B}", B))
         leads_in = q("select Full_Name, Created_Time, Lead_Source from Leads where (Owner = '{U}' and Created_Time between '{A}' and '{B}')")
         leads_new = q("select Created_Time from Leads where (Created_By = '{U}' and Created_Time between '{A}' and '{B}')")
+        leads_in += [x for x in conv if (x.get("Owner") or {}).get("id") == uid]
+        leads_new += [x for x in conv if (x.get("Created_By") or {}).get("id") == uid]
         leads_mod = q("select Modified_Time from Leads where (Modified_By = '{U}' and Modified_Time between '{A}' and '{B}')")
         notes = q("select Created_Time, Parent_Id from Notes where (Created_By = '{U}' and Created_Time between '{A}' and '{B}')")
         calls = q("select Created_Time, Call_Start_Time, Call_Duration, Call_Type, Outgoing_Call_Status, What_Id from Calls where (Created_By = '{U}' and Created_Time between '{A}' and '{B}')")

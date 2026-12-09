@@ -153,6 +153,8 @@ Retained numbers can rise after a report runs: staff often mark “payment Yes�
 - The backup must never raise a warning level twice for the same report day: `rules.decide()` checks
   `last_judged` / `last_strike`, and `run_staff` saves a level only for people whose email the backup itself sent.
 - In TEST mode the backup never changes warning levels or the 3 PM log (staff did not get those emails).
+- Zoho's normal Leads query **hides converted leads**. "Leads assigned / created" and the 6-day chart add them back
+  (`data.converted_leads`), otherwise a lead assigned and converted the same day is not counted.
 - "Overdue" = due **before today** (local). Tasks due today or later are not overdue.
 - Staff emails are ~45–52 KB; Zoho rejects ~60 KB. `run_staff` shrinks the lists (and as a last resort drops the
   6-day chart) when an email is too big.

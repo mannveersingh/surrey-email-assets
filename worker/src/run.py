@@ -212,6 +212,7 @@ def charts_and_goals(z, cfg, office, day, users):
     lo = min(days[0], first, dt_start)
     deals = z.coql(f"select Counselor_Owner, Date_Confirmation from Deals where (Date_Confirmation between '{lo}' and '{day}' and Initial_Payment_Confirmation = 'Yes')")
     a = D.iso(datetime.combine(days[0], dtime(0), tz)); b = D.iso(datetime.combine(days[-1], dtime(23, 59, 59), tz))
+    conv = D.converted_leads(z, a, b)
     out = {}
     for u in users:
         calls = z.coql(f"select Call_Start_Time, Call_Duration, Call_Type, Outgoing_Call_Status from Calls where (Owner = '{u['id']}' and Call_Start_Time between '{a}' and '{b}')")
@@ -220,7 +221,7 @@ def charts_and_goals(z, cfg, office, day, users):
         for c in calls:
             if c.get("Call_Duration") and c.get("Call_Type") != "Missed" and c.get("Outgoing_Call_Status") != "Cancelled":
                 k = D.P(c["Call_Start_Time"]).astimezone(tz).date(); made[k] = made.get(k, 0) + 1
-        for l in leads:
+        for l in leads + [x for x in conv if (x.get("Owner") or {}).get("id") == u["id"]]:
             k = D.P(l["Created_Time"]).astimezone(tz).date(); got[k] = got.get(k, 0) + 1
         mine = [x for x in deals if (x.get("Counselor_Owner") or {}).get("id") == u["id"]]
         trend = [{"day": d.strftime("%a"), "date": d.strftime("%d %b"), "leads": got.get(d, 0), "calls": made.get(d, 0),
