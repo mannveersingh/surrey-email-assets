@@ -3,7 +3,15 @@ name: Backup emails (runs only if Claude did not send)
 # Claude.ai scheduled tasks send every email first.
 # ~45 minutes later this workflow wakes up, looks in the Zoho Mail Sent folder,
 # and sends ONLY the emails that are missing (for example when Claude usage is full).
-# Every time below is UTC. IST = UTC+5:30. PT (BC) = UTC-7.
+#
+# TWO WAYS IT STARTS (both are needed – see AGENTS.md section 3b):
+#  1. ON TIME: Supabase pg_cron calls the GitHub API (workflow_dispatch, input `job`) at the times below.
+#     Set up once with supabase/email_triggers.sql.
+#  2. FALLBACK: GitHub's own `schedule`. GitHub often starts these HOURS late; a late run is skipped by the
+#     --window check (yellow warning in the Actions page) so a morning report is never sent at night.
+# A second run for the same slot is harmless: every email is checked against the Sent folder + sent log.
+#
+# Every time below is UTC. IST = UTC+5:30. PT (BC) = UTC-7 all year.
 on:
   schedule:
     - cron: "15 2 * * 1-6"     # 7:45 AM IST  – India warning preview (Claude: ~7:02)
@@ -17,10 +25,11 @@ on:
     - cron: "30 3 * * 0,2-6"   # 8:30 PM PT   – Boss report, second safety check
   workflow_dispatch:
     inputs:
-      mode:   {description: "staff | reminder | preview | boss", required: true, default: preview}
-      office: {description: "india | canada", required: true, default: india}
-      day:    {description: "report day YYYY-MM-DD (optional)", required: false, default: ""}
-      dry:    {description: "true = build only, send nothing", required: false, default: "true"}
+      job:    {description: "on-time slot (used by Supabase pg_cron): preview | india-staff | india-3pm | canada-staff | canada-3pm | boss. Leave empty for a manual run.", required: false, default: ""}
+      mode:   {description: "manual run: staff | reminder | preview | boss", required: false, default: preview}
+      office: {description: "manual run: india | canada", required: false, default: india}
+      day:    {description: "manual run: report day YYYY-MM-DD (optional)", required: false, default: ""}
+      dry:    {description: "manual run: true = build only, send nothing", required: false, default: "true"}
 
 permissions:
   contents: read
@@ -50,19 +59,37 @@ jobs:
       - run: pip install -r requirements.txt
       - name: Pick the job
         id: pick
+        env:
+          SCHEDULE: ${{ github.event.schedule }}
+          JOB: ${{ inputs.job }}
+          MODE: ${{ inputs.mode }}
+          OFFICE: ${{ inputs.office }}
+          DAY: ${{ inputs.day }}
+          DRY: ${{ inputs.dry }}
         run: |
-          case "${{ github.event.schedule }}" in
-            "15 2 * * 1-6")                    echo "cmd=preview" >> $GITHUB_OUTPUT ;;
-            "0 5 * * 1-6"|"0 6 * * 1-6")       echo "cmd=staff --office india --window 9-13" >> $GITHUB_OUTPUT ;;
-            "15 10 * * 1-6")                   echo "cmd=reminder --office india --window 15-18" >> $GITHUB_OUTPUT ;;
-            "30 17 * * 1-6"|"30 18 * * 1-6")     echo "cmd=staff --office canada --window 9-13" >> $GITHUB_OUTPUT ;;
-            "0 23 * * 1-6")                    echo "cmd=reminder --office canada --window 15-18" >> $GITHUB_OUTPUT ;;
-            "30 2 * * 0,2-6"|"30 3 * * 0,2-6") echo "cmd=boss --window 18-22" >> $GITHUB_OUTPUT ;;
-            *) C="${{ inputs.mode }} --office ${{ inputs.office }}"
-               [ -n "${{ inputs.day }}" ] && C="$C --day ${{ inputs.day }}"
-               [ "${{ inputs.dry }}" = "true" ] && C="$C --dry"
-               echo "cmd=$C" >> $GITHUB_OUTPUT ;;
+          case "$SCHEDULE" in
+            "15 2 * * 1-6")                    JOB=preview ;;
+            "0 5 * * 1-6"|"0 6 * * 1-6")       JOB=india-staff ;;
+            "15 10 * * 1-6")                   JOB=india-3pm ;;
+            "30 17 * * 1-6"|"30 18 * * 1-6")   JOB=canada-staff ;;
+            "0 23 * * 1-6")                    JOB=canada-3pm ;;
+            "30 2 * * 0,2-6"|"30 3 * * 0,2-6") JOB=boss ;;
           esac
+          # --window = local hours in which this job may send (protects against late starts)
+          case "$JOB" in
+            preview)      C="preview --window 7-9" ;;
+            india-staff)  C="staff --office india --window 9-13" ;;
+            india-3pm)    C="reminder --office india --window 15-18" ;;
+            canada-staff) C="staff --office canada --window 9-13" ;;
+            canada-3pm)   C="reminder --office canada --window 15-18" ;;
+            boss)         C="boss --window 18-22" ;;
+            "")           C="$MODE --office $OFFICE"
+                          [ -n "$DAY" ] && C="$C --day $DAY"
+                          [ "$DRY" = "true" ] && C="$C --dry" ;;
+            *)            echo "::error::Unknown job '$JOB'"; exit 1 ;;
+          esac
+          echo "Job: ${JOB:-manual} -> $C"
+          echo "cmd=$C" >> $GITHUB_OUTPUT
       - name: Send missing emails
         run: python src/run.py ${{ steps.pick.outputs.cmd }}
       # No email HTML is uploaded and no state is committed: this repo is public.

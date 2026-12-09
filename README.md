@@ -10,6 +10,10 @@ templates, the sending code, the schedule, and the rules.
 checks the Zoho Mail **Sent** folder, and sends **only the emails that are missing**
 (for example when the Claude usage limit is reached). An email is never sent twice.
 
+**On time:** GitHub's own timer starts runs hours late, so Supabase (pg_cron) starts the workflows
+at the exact minute through the GitHub API – see [`supabase/email_triggers.sql`](supabase/email_triggers.sql)
+and AGENTS.md §3b. A run that still starts late sends nothing and shows a yellow warning.
+
 ```
  Claude.ai task (9:30)  ──sends──►  Zoho Mail  ──►  Sent folder
                                                       ▲
@@ -107,7 +111,9 @@ worker/                         the backup sender (Python)
   src/writer.py                 optional AI text (off by default)
   config/settings.yaml          offices, roles, branches, targets, CC rules, holidays
 docs/RUNBOOK.md                 full rules the Claude.ai tasks follow
-.github/workflows/backup-emails.yml   the backup schedule
+.github/workflows/backup-emails.yml   the backup sender (job input = on-time slot)
+.github/workflows/copy-to-mannveer.yml the daily [COPY] to Mannveer
+supabase/email_triggers.sql     Supabase pg_cron jobs that start both workflows on time
 ```
 
 ---
@@ -130,7 +136,10 @@ docs/RUNBOOK.md                 full rules the Claude.ai tasks follow
    override the values stored in Supabase.)
 2. **Test:** Actions → *Backup emails* → **Run workflow** → mode `preview`, dry `false`.
    Mannveer gets one `[TEST]` email.
-3. **Go live:** Settings → Secrets and variables → Actions → **Variables** → `TEST_MODE` = `0`.
+3. **On-time start:** make a GitHub fine-grained token (this repo only, Actions: read & write), save it in
+   Supabase `app_secrets` as `github_dispatch_token`, and run `supabase/email_triggers.sql` in the Supabase
+   SQL editor (steps are at the top of that file).
+4. **Go live:** Settings → Secrets and variables → Actions → **Variables** → `TEST_MODE` = `0`.
    While `TEST_MODE` is `1` (the default) every backup email goes only to mannveer@surreyic.com
    with `[TEST]` in the subject.
 
@@ -163,13 +172,16 @@ python src/run.py staff --office india --dry
 - Nothing is ever deleted.
 - If Claude sent one of these emails in the last 20 minutes (its run is still going), the backup waits 15 minutes and checks again.
 - If the Sent folder cannot be checked, the backup sends **nothing** (better a missing email than a double).
-- Warning level 3 and above is never sent automatically.
+- Warning level 3 and above is never sent to the employee: Mannveer gets it as `[DRAFT – NOT SENT]`.
+- A warning level is never raised twice for the same day, and the backup only changes the level of people it emailed itself.
+- A run that starts outside its local time window sends nothing (GitHub can be hours late).
 - If CRM data looks empty, nothing is sent.
 
 ## Changing things
 - Targets, CC, branches, holidays, grace periods → `worker/config/settings.yaml`
 - Email design → `worker/src/email_engine.py` / `email_engine_extra.py`
-- Times → `.github/workflows/backup-emails.yml` (times are UTC: IST = UTC+5:30, BC = UTC-7)
+- Times → `.github/workflows/*.yml` **and** `supabase/email_triggers.sql` (times are UTC: IST = UTC+5:30, BC = UTC-7)
+- Full "where to edit" table → AGENTS.md §9
 - Rules → `docs/RUNBOOK.md` (also kept in the Claude.ai project)
 
 Maintained by Mannveer Singh · CRM Administration · Surrey Immigration Consultancy

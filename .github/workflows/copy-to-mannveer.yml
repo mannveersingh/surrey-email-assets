@@ -2,7 +2,11 @@ name: Daily copy of all emails to Mannveer (to forward)
 
 # Sends EVERY report email ONLY to mannveer@surreyic.com, with "[COPY]" in the subject
 # and a blue box at the top showing who to forward it to (To / CC).
-# It never emails staff, never changes warning levels and never saves anything.
+# It never emails staff and never changes warning levels. Each copy is sent once per day (sent log);
+# a manual run always sends.
+# Starts ON TIME from Supabase pg_cron (workflow_dispatch, input `what` + `timed: true`, see
+# supabase/email_triggers.sql); GitHub's own schedule is only a fallback and is often hours late –
+# late runs are skipped by the --window check (yellow warning).
 # Free: this repo is public, so GitHub-hosted runners cost nothing.
 # Times are UTC. IST = UTC+5:30. PT (BC) = UTC-7.
 on:
@@ -14,8 +18,9 @@ on:
     - cron: "5 1 * * 0,2-6"   # 6:05 PM PT  – Boss report (Mon–Sat PT)
   workflow_dispatch:
     inputs:
-      what: {description: "all | india-staff | india-3pm | canada-staff | canada-3pm | boss", required: true, default: all}
-      day:  {description: "report day YYYY-MM-DD (optional)", required: false, default: ""}
+      what:  {description: "all | india-staff | india-3pm | canada-staff | canada-3pm | boss", required: false, default: all}
+      day:   {description: "report day YYYY-MM-DD (optional)", required: false, default: ""}
+      timed: {description: "true = on-time trigger from Supabase (adds the time window, sends each copy once)", required: false, default: "false"}
 
 permissions:
   contents: read
@@ -31,22 +36,37 @@ jobs:
       list: ${{ steps.p.outputs.list }}
     steps:
       - id: p
+        env:
+          SCHEDULE: ${{ github.event.schedule }}
+          WHAT: ${{ inputs.what || 'all' }}
+          TIMED: ${{ inputs.timed || 'false' }}
         run: |
-          case "${{ github.event.schedule }}" in
-            "5 4 * * 1-6")    L='["staff --office india"]' ;;
-            "35 9 * * 1-6")   L='["reminder --office india"]' ;;
-            "35 16 * * 1-6")  L='["staff --office canada"]' ;;
-            "5 22 * * 1-6")   L='["reminder --office canada"]' ;;
-            "5 1 * * 0,2-6")  L='["boss"]' ;;
-            *) case "${{ inputs.what || 'all' }}" in
-                 india-staff)  L='["staff --office india"]' ;;
-                 india-3pm)    L='["reminder --office india"]' ;;
-                 canada-staff) L='["staff --office canada"]' ;;
-                 canada-3pm)   L='["reminder --office canada"]' ;;
-                 boss)         L='["boss"]' ;;
-                 *)            L='["staff --office india","reminder --office india","staff --office canada","reminder --office canada","boss"]' ;;
-               esac ;;
+          case "$SCHEDULE" in
+            "5 4 * * 1-6")    WHAT=india-staff;  TIMED=true ;;
+            "35 9 * * 1-6")   WHAT=india-3pm;    TIMED=true ;;
+            "35 16 * * 1-6")  WHAT=canada-staff; TIMED=true ;;
+            "5 22 * * 1-6")   WHAT=canada-3pm;   TIMED=true ;;
+            "5 1 * * 0,2-6")  WHAT=boss;         TIMED=true ;;
           esac
+          if [ "$TIMED" = "true" ]; then
+            case "$WHAT" in      # local-hour windows: a late run sends nothing (and says so)
+              india-staff)  L='["staff --office india --window 9-12"]' ;;
+              india-3pm)    L='["reminder --office india --window 15-17"]' ;;
+              canada-staff) L='["staff --office canada --window 9-12"]' ;;
+              canada-3pm)   L='["reminder --office canada --window 15-17"]' ;;
+              boss)         L='["boss --window 18-21"]' ;;
+              *) echo "::error::timed run needs one 'what'"; exit 1 ;;
+            esac
+          else                   # manual run: always send (--force ignores the once-a-day check)
+            case "$WHAT" in
+              india-staff)  L='["staff --office india --force"]' ;;
+              india-3pm)    L='["reminder --office india --force"]' ;;
+              canada-staff) L='["staff --office canada --force"]' ;;
+              canada-3pm)   L='["reminder --office canada --force"]' ;;
+              boss)         L='["boss --force"]' ;;
+              *)            L='["staff --office india --force","reminder --office india --force","staff --office canada --force","reminder --office canada --force","boss --force"]' ;;
+            esac
+          fi
           echo "list=$L" >> $GITHUB_OUTPUT
 
   copy:

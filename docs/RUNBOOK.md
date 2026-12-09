@@ -1,7 +1,7 @@
 # Surrey Immigration – Daily CRM Activity Email Runbook
 
 Every scheduled run reads this file first and follows it exactly. Owner: Mannveer Singh (mannveer@surreyic.com).
-Last major update: 5 Dec 2026 (section 12: attendance check-in/check-out block with reason request, 0-retained justification for counselors and branch managers, birthdays/anniversaries from Zoho People, GitHub backup sender + Sent-folder duplicate check, shared warning levels in Supabase). Before that: 30 Nov 2026 (section 11: personalised staff emails – tone by performance, occasions, welcome back, call-first leads, progress, Saturday "Your week", personal sign-off). Before that: 27 Nov 2026 (4b: warnings only for uncleared 3 PM reminder items; warning exclusions 4a: retained clients, cancelled calls, leads moved to Reema; time across Zoho apps 3c; monthly retainment targets for all 3 offices, Karnal + Surrey Canada branch manager reports, boss targets section). Before that: 22 Nov 2026 (fresh start, 3 PM reminders, Ratika report, 5-day grace).
+Last update: 10 Dec 2026 (12.4 GitHub backup now starts on time from Supabase pg_cron; 12.5 write `last_judged`; 2d Indresh warning pause). Before that: 5 Dec 2026 (section 12: attendance check-in/check-out block with reason request, 0-retained justification for counselors and branch managers, birthdays/anniversaries from Zoho People, GitHub backup sender + Sent-folder duplicate check, shared warning levels in Supabase). Before that: 30 Nov 2026 (section 11: personalised staff emails – tone by performance, occasions, welcome back, call-first leads, progress, Saturday "Your week", personal sign-off). Before that: 27 Nov 2026 (4b: warnings only for uncleared 3 PM reminder items; warning exclusions 4a: retained clients, cancelled calls, leads moved to Reema; time across Zoho apps 3c; monthly retainment targets for all 3 offices, Karnal + Surrey Canada branch manager reports, boss targets section). Before that: 22 Nov 2026 (fresh start, 3 PM reminders, Ratika report, 5-day grace).
 
 ## 0. Hard safety rules (never break)
 1. **Zoho CRM is READ-ONLY.** Use only COQL / getRecords / getUsers. Never create, update or delete anything in CRM.
@@ -62,6 +62,7 @@ IST window string: `'YYYY-MM-DDT00:00:00+05:30'` to `'YYYY-MM-DDT23:59:59+05:30'
   - **Jaismeen Brar (Canada)**: grace extended by 2 days (set by Mannveer 26 Nov 2026) → report days 20, 21, 23, 24, 25, **26, 27 Nov 2026**. Normal warnings from report day 28 Nov 2026.
 - **One-day relief (Mannveer 26 Nov 2026):** for report day **25 Nov 2026 only**, Gurbakshish Singh, Manisha Rajput and Payal Jain get no warning and no strike; their email is a Reminder that says "Please contact every new lead within 24 hours." Levels unchanged.
 - **Relief for report day 27 Nov 2026 (Mannveer 27 Nov):** Alisha Garg and Gurbakshish Singh get NO warning and NO strike (levels stay at 1) because they contacted every assigned/created lead. Their email is a motivating Reminder (see India staff task).
+- **Warning pause – Indresh Kaur Gill (Mannveer 9 Dec 2026):** her Warning 1 for report day 8 Dec was revoked (sent by mistake) and counted as a serious miss → reminder only (level 0). Until Mannveer says to restart, send her NO warning emails or warning drafts (9:30 AM, 3 PM, any level). She still gets her normal daily email and 3 PM reminder (CC Ratika). Any serious miss during the pause = "SERIOUS MISS – REMINDER", recorded in the strike log, level stays 0.
 - Any other user whose CRM account is newer than 5 working days also gets grace.
 
 ### 2a. Attendance check (Zoho People) – added 20 Nov 2026
@@ -307,6 +308,10 @@ The engine picks the mood automatically (`pick_mood`); set `mood` only to overri
 - `TEST_MODE` repo variable: `1` (default) = backup emails go only to mannveer@surreyic.com with "[TEST]". `0` = live.
 - The backup uses fixed text (no AI), so its emails are less personal than Claude's but have the same numbers, warnings, CC rules and sections.
 - Claude.ai scheduled tasks stay ON. Never disable them because of the backup.
+- **On-time start (10 Dec 2026):** GitHub's own schedule starts runs hours late, so the backup is started by **Supabase pg_cron → GitHub API** at the times above (`supabase/email_triggers.sql` in the repo, token `github_dispatch_token` in `app_secrets`). GitHub's schedule stays as a fallback; a run that starts outside its local time window sends nothing and shows a yellow warning.
+- The backup follows the same rules as this runbook: grace, relief, warning pause (settings `warning_pause`), exclusions 4a (retained clients, cancelled calls, Reema), 4b (3 PM items; if a person is not in the 3 PM log it is rebuilt), overdue = due before today.
+- Warning level 3+: the backup never sends it to the employee; it sends the email ONLY to mannveer@surreyic.com with subject `[DRAFT – NOT SENT] …`.
+- The backup changes a person's warning level **only when it sent that person's email itself**. If Claude sent it, Claude's level stands.
 
 ### 12.6 Deadline target – by 10 December 2026 (set by Mannveer 7 Dec 2026, Ludhiana)
 | Person | Retained target by 10 Dec 2026 |
@@ -322,4 +327,4 @@ The engine picks the mood automatically (`pick_mood`); set `mood` only to overri
 
 ### 12.5 Shared warning levels (Supabase, private)
 - Supabase project `surrey-dashboard`, table `worker_state` (name → JSON): `strike_log.json` (`{user_id: {name, level, reminded, last_strike, clean_days}}`), `three_pm_log.json`, `sent_log.json`, `staff_dates.json`. Only the service-role key can read it; nothing private is stored in the public repo.
-- After the 9:30 AM run updates `claude/surrey-strike-log.md`, also upsert the same levels into `worker_state.strike_log.json` (Supabase `execute_sql`, merge with `data || '<json>'::jsonb`). When a run starts, if `worker_state.updated_by` is `github` and newer than the project strike log, read the levels from Supabase first (the backup ran) and carry them into the project strike log.
+- After the 9:30 AM run updates `claude/surrey-strike-log.md`, also upsert the same levels into `worker_state.strike_log.json` (Supabase `execute_sql`, merge with `data || '<json>'::jsonb`). **For every person judged in the run, also write `"last_judged": "<report day>"`** (and `last_strike` = report day when there was a serious miss). The backup uses this to never raise a level twice for the same day. When a run starts, if `worker_state.updated_by` is `github` and newer than the project strike log, read the levels from Supabase first (the backup ran) and carry them into the project strike log.

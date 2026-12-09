@@ -97,19 +97,22 @@ def send(z, cfg, key, to, subject, html, cc=None, args=None, tz="Asia/Kolkata", 
     fn = os.path.join(OUT, re.sub(r"[^\w.-]", "_", key) + ".html")
     open(fn, "w").write(html)
     if args and args.dry:
-        print("DRY:", key); return
+        print("DRY:", key); return "dry"
     copy = bool(args and getattr(args, "copy", False))
     if copy:
         subject = "[COPY] " + subject
         banner = (f'<div style="background:#E8F1FF;padding:10px 12px;font:13px Arial;border-bottom:2px solid #2563EB">'
                   f'<b>COPY FOR MANNVEER – please forward</b><br>To: {to}' + (f'<br>CC: {cc}' if cc else '') + '</div>')
         html = re.sub(r"(<body[^>]*>)", r"\1" + banner, html, count=1) if "<body" in html else banner + html
+        if S.already_sent("copy:" + key) and not args.force:
+            print("Copy already sent today, skip:", key); return "skipped"
         mid = z.send(cfg["test_to"], subject, minify(html), None)
-        print("COPY SENT:", key, mid); return
+        S.mark_sent("copy:" + key, {"to": cfg["test_to"], "subject": subject, "messageId": mid, "at": datetime.utcnow().isoformat()})
+        print("COPY SENT:", key, mid); return "copy"
     if S.already_sent(key) and not (args and args.force):
-        print("Already sent by this worker, skip:", key); return
+        print("Already sent by this worker, skip:", key); return "skipped"
     if not (args and args.force) and already_in_sent(z, tz, key.split(":")[0], who):
-        print("Claude already sent it today, skip:", key); return
+        print("Claude already sent it today, skip:", key); return "skipped"
     if cfg["test_mode"]:
         subject = "[TEST] " + subject
         banner = f'<div style="background:#FFF4E5;padding:8px;font:12px Arial">TEST MODE – real To: {to}' + (f' · CC: {cc}' if cc else '') + '</div>'
@@ -119,6 +122,39 @@ def send(z, cfg, key, to, subject, html, cc=None, args=None, tz="Asia/Kolkata", 
     S.mark_sent(key, {"to": to, "cc": cc, "subject": subject, "messageId": mid, "at": datetime.utcnow().isoformat()})
     log_to_dashboard(key, to, cc, subject, html, mid, cfg["test_mode"])
     print("SENT:", key, mid)
+    return "test" if cfg["test_mode"] else "sent"      # only a real send may change warning levels / 3 PM log
+
+def draft_to_mannveer(z, cfg, key, to, cc, subject, html, args, tz, who):
+    """Warning level 3+ (runbook 0.5): never sent to the employee. If no email went out for this person today,
+    send it ONLY to Mannveer, marked DRAFT, so he can approve and forward it himself."""
+    if args and args.dry:
+        return send(z, cfg, key, to, subject, html, cc, args, tz, who)
+    if S.already_sent(key + ":draft"):
+        print("Draft already given to Mannveer, skip:", key); return "skipped"
+    if not (args and args.force) and already_in_sent(z, tz, "staff", who):
+        print("Already in Sent folder, skip draft:", key); return "skipped"
+    banner = (f'<div style="background:#FDE2E3;padding:10px 12px;font:13px Arial;border-bottom:2px solid #C8102E">'
+              f'<b>DRAFT – NOT SENT. Warning level 3 or higher needs Mannveer\'s approval.</b><br>Would go to: {to}'
+              + (f' · CC: {cc}' if cc else '') + '</div>')
+    html = re.sub(r"(<body[^>]*>)", r"\1" + banner, html, count=1)
+    mid = z.send(cfg["test_to"], "[DRAFT – NOT SENT] " + subject, minify(html), None)
+    S.mark_sent(key + ":draft", {"to": cfg["test_to"], "subject": subject, "messageId": mid, "at": datetime.utcnow().isoformat()})
+    print("DRAFT to Mannveer (level 3+):", key, mid)
+    return "test" if cfg["test_mode"] else "sent"
+
+def overdue_items(f, tz):
+    """Overdue tasks + overdue scheduled calls for the staff email, oldest first, with days late (local date)."""
+    today = datetime.now(ZoneInfo(tz)).date()
+    out = []
+    for t in f["open_tasks"]:
+        due = t.get("Due_Date") or ""
+        out.append({"subject": t.get("Subject") or "Task", "due": due, "module": "Tasks", "id": t["id"],
+                    "days": (today - datetime.strptime(due, "%Y-%m-%d").date()).days if due else ""})
+    for c in f["open_calls"]:
+        st = (c.get("Call_Start_Time") or "")[:10]
+        out.append({"subject": "Call – " + ((c.get("What_Id") or {}).get("name") or "scheduled call"), "due": st, "module": "Calls", "id": c["id"],
+                    "days": (today - datetime.strptime(st, "%Y-%m-%d").date()).days if st else ""})
+    return sorted(out, key=lambda x: x["due"] or "9")
 
 def label(day):
     return datetime.strptime(day, "%Y-%m-%d").strftime("%A, %d %b %Y")
@@ -234,7 +270,7 @@ def run_staff(args, cfg, z):
     for u in users:
         uid, f = u["id"], facts[u["id"]]
         present = att.get(uid) in ("Present", "Not found", "Unknown")
-        logged = set(log3[uid]) if log3 and uid in log3 else (set() if log3 else None)
+        logged = set(log3[uid]) if log3 and uid in log3 else None    # not logged -> rebuild (runbook 4b)
         misses = R.serious_misses(cfg, office, day, f, logged, set(o.get("holidays", [])))
         new_state, status, lab, note = R.decide(cfg, uid, day, strike.get(uid), misses, present)
         pend = [l for l in f["leads"] if l["first_touch"] is None]
@@ -251,6 +287,7 @@ def run_staff(args, cfg, z):
                            "oldest_pending": [p["name"] + " (" + p["created"].strftime("%d %b") + ")" for p in sorted(pend, key=lambda x: x["created"])[:3]]})
     texts = W.write(cfg, wfacts)
     hist = S.load("strike_history.json", [])
+    changed = False
     for uid, r in results.items():
         u, f = r["user"], r["f"]
         if not r["present"]:
@@ -261,7 +298,7 @@ def run_staff(args, cfg, z):
         intro = t["intro"]
         if r["status"] == "relief":
             intro = f'<div style="background:#EEFAF2;border-left:4px solid #15803D;padding:10px;margin-bottom:8px">{r["note"]}</div>' + intro
-        stext = {"new": "NEW – training period, no warnings", "rem": "First serious miss – this is a reminder only.",
+        stext = {"new": "NEW – training period, no warnings", "rem": r["note"] or "First serious miss – this is a reminder only.",
                  "relief": "Relief today – no warning."}.get(r["status"], r["note"] or "")
         if r["misses"]:
             stext += "<br>" + "<br>".join(f'• <a href="{EX.url(m["module"], m["id"])}">{m["name"]}</a> – {m["detail"]}' for m in r["misses"][:10])
@@ -280,7 +317,7 @@ def run_staff(args, cfg, z):
              "pending": [{"name": l["name"], "source": l["source"], "arrived": l["created"].strftime("%d %b %I:%M %p"), "id": l["id"]}
                          for l in sorted(r["pending"], key=lambda x: x["created"])],
              "pending_cap": 15,
-             "overdue_items": [{"subject": x.get("Subject", "Task"), "due": x.get("Due_Date"), "days": "", "id": x["id"], "module": "Tasks"} for x in f["open_tasks"]][:10]}
+             "overdue_items": overdue_items(f, tz)[:10]}
         ad = attd.get(uid)
         if ad:
             d["attendance"] = ad
@@ -298,16 +335,28 @@ def run_staff(args, cfg, z):
         d.update(send_date=send_date, birthday=sd.get("birthday"), joined=sd.get("joined"))
         d["tips"] = t["tips"] + ([] if any("24 hours" in x for x in t["tips"]) else ["Please contact every lead created or assigned to you within 24 hours."])
         html = EE.staff_email(d)
+        # Zoho Mail rejects bodies around 60 KB (MORE_THAN_MAX_LENGTH, runbook 5.7). Shrink the long lists first;
+        # only if it is still too big, leave out the 6-day chart. The heading still shows the full pending count.
+        for pc, oc in ((10, 10), (5, 5), (3, 3)):
+            if len(minify(html)) <= 50000:
+                break
+            d["pending_cap"] = pc; d["overdue_items"] = d["overdue_items"][:oc]
+            html = EE.staff_email(d)
+        if len(minify(html)) > 56000 and d.get("trend"):
+            d.pop("trend"); html = EE.staff_email(d); print("Large email – 6-day chart left out:", uid)
         prefix = f'⚠️ {r["label"]} – ' if r["status"].startswith("w") else ""
         cc = cfg["ludhiana_staff_cc"] if u["branch"] == "ludhiana" else None
+        subj = f'{prefix}Daily CRM Report – {u["full_name"]} – {label(day)}'
         if lvl >= 3 and r["status"].startswith("w") and not getattr(args, "copy", False):
-            print("Level 3+ – NOT sent (draft for Mannveer):", uid); open(os.path.join(OUT, f"DRAFT_{uid}.html"), "w").write(html)
+            # Runbook 0.5: level 3+ is NEVER sent to the employee. Mannveer gets it to approve / forward himself.
+            what = draft_to_mannveer(z, cfg, f"staff:{office}:{day}:{uid}", u["email"], cc, subj, html, args, tz, u["full_name"])
         else:
-            send(z, cfg, f"staff:{office}:{day}:{uid}", u["email"], f'{prefix}Daily CRM Report – {u["full_name"]} – {label(day)}', html, cc, args, tz, u["full_name"])
-        if not args.dry and not getattr(args, 'copy', False):
-            strike[uid] = r["state"]
+            what = send(z, cfg, f"staff:{office}:{day}:{uid}", u["email"], subj, html, cc, args, tz, u["full_name"])
+        # Save the warning level only when THIS run sent the email. If Claude already sent it, Claude owns the level.
+        if what == "sent":
+            strike[uid] = r["state"]; changed = True
             hist.append({"day": day, "user": u["full_name"], "result": r["label"], "misses": [m["id"] for m in r["misses"]]})
-    if not args.dry and not getattr(args, 'copy', False):
+    if changed:
         S.save("strike_log.json", strike); S.save("strike_history.json", hist[-3000:])
     run_branch(args, cfg, z, office, day, results, att, attd, cg)
 
@@ -383,17 +432,22 @@ def run_reminder(args, cfg, z):
     att = D.attendance(z, cfg, today, users)
     facts = D.collect(z, cfg, office, today, users)
     log = S.load("three_pm_log.json", {})
-    log.setdefault(today, {})[office] = {}
+    log.setdefault(today, {}).setdefault(office, {})
+    ltz = ZoneInfo(tz)
     for u in users:
         uid, f = u["id"], facts[u["id"]]
         if att.get(uid) in ("Leave", "Holiday", "Weekend"):
             continue
         grace = cfg.get("grace_until", {}).get(uid, "") >= today
         pend = sorted([l for l in f["leads"] if l["first_touch"] is None], key=lambda x: x["created"])
-        risk = lambda l: (not grace) and l["created"].date() < now.date()
-        items = [{"name": l["name"], "detail": f'arrived {l["created"].strftime("%d %b %I:%M %p")}', "module": "Leads", "id": l["id"], "risk": risk(l)} for l in pend]
-        otasks = [{"name": t.get("Subject", "Task"), "detail": f'due {t.get("Due_Date")}', "module": "Tasks", "id": t["id"], "risk": not grace} for t in f["open_tasks"] if (t.get("Due_Date") or "9") < today]
-        ocalls = [{"name": (c.get("What_Id") or {}).get("name", "Call"), "detail": f'scheduled {(c.get("Call_Start_Time") or "")[:10]}', "module": "Calls", "id": c["id"], "risk": not grace} for c in f["open_calls"]]
+        risk = lambda l: (not grace) and l["created"].astimezone(ltz).date() < now.date()
+        # WARNING RISK (runbook 8.4): lead that arrived before today, or task/call due on or before today − 2 days
+        limit = (now.date() - timedelta(days=cfg["rules"]["overdue_days"])).isoformat()
+        items = [{"name": l["name"], "detail": f'arrived {l["created"].astimezone(ltz).strftime("%d %b %I:%M %p")}', "module": "Leads", "id": l["id"], "risk": risk(l)} for l in pend]
+        otasks = [{"name": t.get("Subject", "Task"), "detail": f'due {t.get("Due_Date")}', "module": "Tasks", "id": t["id"],
+                   "risk": (not grace) and (t.get("Due_Date") or "9") <= limit} for t in f["open_tasks"]]
+        ocalls = [{"name": (c.get("What_Id") or {}).get("name", "Call"), "detail": f'scheduled {(c.get("Call_Start_Time") or "")[:10]}', "module": "Calls", "id": c["id"],
+                   "risk": (not grace) and (c.get("Call_Start_Time") or "9")[:10] <= limit} for c in f["open_calls"]]
         d = {"user_id": uid, "full_name": u["full_name"], "first_name": u["first_name"], "email": u["email"], "office": office, "tz": o["tz_label"],
              "time_label": f'3:00 PM {o["tz_label"]}', "date_label": label(today), "grace": grace, "grace_until": cfg.get("grace_until", {}).get(uid, ""),
              "counts": {"pending_leads": len(items), "overdue_calls": len(ocalls), "overdue_tasks": len(otasks), "due_today": 0, "meetings": 0, "missed_calls": 0},
@@ -405,8 +459,9 @@ def run_reminder(args, cfg, z):
                 'will count as a warning in tomorrow\'s report.<br><span style="font-weight:400;color:#2B2B2B">Please contact every lead created or assigned to you within 24 hours.</span></div>')
         html = html.replace("<tr><td class=\"px\" style=\"padding:22px", f'<tr><td class="px" style="padding:12px 28px 0">{warn}</td></tr><tr><td class="px" style="padding:22px', 1)
         cc = cfg["ludhiana_staff_cc"] if u["branch"] == "ludhiana" else None
-        send(z, cfg, f"reminder:{office}:{today}:{uid}", u["email"], f'Pending Activities – 3 PM Reminder – {u["full_name"]} – {label(today)}', html, cc, args, tz, u["full_name"])
-        log[today][office][uid] = [x["id"] for x in items + otasks + ocalls]
+        what = send(z, cfg, f"reminder:{office}:{today}:{uid}", u["email"], f'Pending Activities – 3 PM Reminder – {u["full_name"]} – {label(today)}', html, cc, args, tz, u["full_name"])
+        if what == "sent":      # people Claude reminded are rebuilt next morning from the 3 PM rule (runbook 4b)
+            log[today][office][uid] = [x["id"] for x in items + otasks + ocalls]
     if not args.dry and not getattr(args, 'copy', False):
         keep = sorted(log)[-14:]
         S.save("three_pm_log.json", {k: log[k] for k in keep})
@@ -426,7 +481,7 @@ def run_preview(args, cfg, z):
     warn, rem, other = [], [], []
     for u in users:
         uid = u["id"]
-        logged = set(log3[uid]) if log3 and uid in log3 else (set() if log3 else None)
+        logged = set(log3[uid]) if log3 and uid in log3 else None    # not logged -> rebuild (runbook 4b)
         misses = R.serious_misses(cfg, office, day, facts[uid], logged, set(o.get("holidays", [])))
         old = (strike.get(uid) or {}).get("level", 0)
         st, status, lab, note = R.decide(cfg, uid, day, strike.get(uid), misses, att.get(uid) in ("Present", "Not found", "Unknown"))
@@ -442,6 +497,27 @@ def run_preview(args, cfg, z):
     send(z, cfg, f"preview:{day}", cfg["test_to"], f"Warning preview – India – report day {label(day)}", html, None, args, o["tz"], "India")
 
 # ------------------------------------------------------------------ 6 PM PT BOSS REPORT
+def deadline_decisions(cfg, dd, deals, rows_by_office):
+    """Runbook 12.6: in the boss report on the first working day AFTER the deadline, list who missed it."""
+    dt = cfg.get("deadline_target") or {}
+    if not dt.get("deadline"):
+        return []
+    end = datetime.strptime(dt["deadline"], "%Y-%m-%d").date()
+    nxt = end + timedelta(days=1)
+    while nxt.weekday() == 6:
+        nxt += timedelta(days=1)
+    if dd != nxt:
+        return []
+    names = {r["id"]: r["name"] for rows in rows_by_office.values() for r in rows}
+    miss = []
+    for uid, tg in (dt.get("targets") or {}).items():
+        done = sum(1 for x in deals if (x.get("Counselor_Owner") or {}).get("id") == str(uid) and dt["start"] <= x["Date_Confirmation"] <= dt["deadline"])
+        if done < tg:
+            miss.append(f"{names.get(str(uid), uid)} {done}/{tg}")
+    if not miss:
+        return [f"Everyone reached the {end.day} Dec retainment target."]
+    return [f"Did not reach the {end.day} Dec retainment target – management action / warning (Mannveer decides): " + ", ".join(miss) + "."]
+
 def run_boss(args, cfg, z):
     """Same-day report for Boota Sir and Gurjot Sir (sent ~6 PM PT = next morning IST)."""
     pt = ZoneInfo(cfg["offices"]["canada"]["tz"])
@@ -452,7 +528,10 @@ def run_boss(args, cfg, z):
     dd = datetime.strptime(day, "%Y-%m-%d").date()
     first = dd.replace(day=1)
     strike = S.load("strike_log.json", {})
-    deals = z.coql(f"select Counselor_Owner, Date_Confirmation from Deals where (Date_Confirmation between '{first}' and '{day}' and Initial_Payment_Confirmation = 'Yes')")
+    dts = (cfg.get("deadline_target") or {}).get("start")
+    lo = min(first.isoformat(), dts) if dts else first.isoformat()
+    deals_all = z.coql(f"select Counselor_Owner, Date_Confirmation from Deals where (Date_Confirmation between '{lo}' and '{day}' and Initial_Payment_Confirmation = 'Yes')")
+    deals = [x for x in deals_all if x["Date_Confirmation"] >= first.isoformat()]     # this month only (targets)
     out, targets, offices = {}, [], []
     tot = dict(leads=0, calls=0, conv=0, ret=0, warn=0)
     for office in ("india", "canada"):
@@ -472,14 +551,14 @@ def run_boss(args, cfg, z):
                          "overdue": len(f["open_tasks"]) + len(f["open_calls"]), "converted": len(f["deals"]),
                          "crm_time": span, "status": stt, "branch": u["branch"], "id": u["id"], "retained": len(f["retained"])})
             tot["leads"] += len(f["leads_in"]); tot["calls"] += len(f["made"]); tot["conv"] += len(f["deals"]); tot["ret"] += len(f["retained"])
-            tot["warn"] += 1 if lvl else 0
         out[office] = rows
         for br in sorted({r["branch"] for r in rows}):
             m = cfg["branch_managers"][br]
             ids = {r["id"] for r in rows if r["branch"] == br}
             mtd = sum(1 for x in deals if (x.get("Counselor_Owner") or {}).get("id") in ids)
             last = dd.replace(day=calendar.monthrange(dd.year, dd.month)[1])
-            wd = lambda a, b: sum(1 for i in range((b - a).days + 1) if (a + timedelta(i)).weekday() != 6)
+            hol = set(o.get("holidays", []))
+            wd = lambda a, b: sum(1 for i in range((b - a).days + 1) if (a + timedelta(i)).weekday() != 6 and (a + timedelta(i)).isoformat() not in hol)
             left = max(0, wd(dd, last) - 1); tot_days = wd(first, last)
             need = math.ceil((m["target"] - mtd) / left) if left and mtd < m["target"] else 0
             pace = mtd >= m["target"] * wd(first, dd) / max(1, tot_days)
@@ -491,10 +570,18 @@ def run_boss(args, cfg, z):
             offices.append({"flag": targets[-1]["flag"], "name": name, "verdict": "STABLE" if pace else ("WATCH" if pct >= 50 else "HIGH PRIORITY"),
                             "rows": [("Retained this month", f"{mtd} / {m['target']}"), ("Needed per day", need),
                                      ("Team members", len(ids))]})
+    # Warnings issued = warning emails really sent in the last 24 h (Claude or backup), from the Zoho Mail Sent folder.
+    try:
+        import time
+        sent = z.sent_since(int((time.time() - 86400) * 1000))
+        tot["warn"] = sum(1 for m in sent if re.search(r"(WARNING \d|FINAL WARNING).*Daily CRM Report|(WARNING \d|FINAL WARNING).*Your Week", HT.unescape(m["subject"]))
+                          and not re.match(r"^\[(copy|test|draft)", HT.unescape(m["subject"]), re.I))
+    except Exception as e:
+        print("Warning count skipped:", e); tot["warn"] = "–"
     focus = sorted(targets, key=lambda t: t["mtd"] / max(1, t["target"]))[0]
     d = {"date_label": label(day), "month_label": dd.strftime("%B %Y"),
          "kpis": {"leads_assigned": tot["leads"], "calls": tot["calls"], "converted": tot["conv"], "retained": tot["ret"], "warnings": tot["warn"]},
-         "decisions": [f"{focus['name']} is furthest from target ({focus['mtd']}/{focus['target']}) – needs {focus['needed_per_day']} retained per day."],
+         "decisions": [f"{focus['name']} is furthest from target ({focus['mtd']}/{focus['target']}) – needs {focus['needed_per_day']} retained per day."] + deadline_decisions(cfg, dd, deals_all, out),
          "targets": targets, "offices": offices,
          "focus_text": f"<b>{focus['name']}</b> needs the most focus this month.",
          "india": out["india"], "canada": out["canada"],
@@ -518,6 +605,9 @@ if __name__ == "__main__":
         office = "canada" if args.mode == "boss" else args.office
         h = datetime.now(ZoneInfo(cfg["offices"][office]["tz"])).hour
         if not lo <= h <= hi:
-            print(f"Outside local window {args.window} (hour {h}) – skip"); sys.exit(0)
+            # GitHub sometimes starts scheduled runs hours late. Sending a 9:30 report at night would be wrong, so skip –
+            # but show it as a yellow warning in the Actions page instead of a silent green tick.
+            print(f"::warning::Started late – outside local window {args.window} (local hour {h}). Nothing sent by this run.")
+            sys.exit(0)
     z = Zoho(cfg)
     {"staff": run_staff, "reminder": run_reminder, "preview": run_preview, "boss": run_boss}[args.mode](args, cfg, z)

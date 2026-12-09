@@ -51,9 +51,18 @@ def serious_misses(cfg, office, day, facts, logged_ids=None, skip_days=()):
                            "detail": f'scheduled {st}, still not done'})
     return misses
 
+def paused(cfg, uid, day):
+    """True if Mannveer paused warnings for this user on this report day (settings.yaml → warning_pause)."""
+    p = (cfg.get("warning_pause") or {}).get(uid)
+    return bool(p) and day >= str(p.get("from", ""))
+
 def decide(cfg, uid, day, state, misses, present):
-    """Return (new_state, status, label, note). state = {level, reminded, last_strike, clean_days}."""
+    """Return (new_state, status, label, note). state = {level, reminded, last_strike, last_judged, clean_days}.
+
+    Safe to call more than once for the same day: if this report day was already judged (by Claude or by an
+    earlier backup run), the level is NOT raised again – the status is rebuilt from the saved level."""
     s = dict(state or {"level": 0, "reminded": False, "last_strike": None, "clean_days": 0})
+    s.setdefault("level", 0)
     if not present:
         return s, "absent", "ABSENT", "Absent – no strike."
     if cfg.get("grace_until", {}).get(uid, "") >= day:
@@ -61,6 +70,23 @@ def decide(cfg, uid, day, state, misses, present):
     rel = cfg.get("relief", {}).get(day)
     if rel and uid in rel["users"]:
         return s, "relief", "RELIEF", rel["message"]
+    if paused(cfg, uid, day):
+        if not misses:
+            if s.get("last_judged") != day:
+                s["clean_days"] = s.get("clean_days", 0) + 1
+            s["last_judged"] = day
+            return s, "ok", "ALL CLEAR", ""
+        s.update(clean_days=0, last_strike=day, last_judged=day, reminded=True)
+        return s, "rem", "SERIOUS MISS – REMINDER", "SERIOUS MISS – REMINDER. Clear every item below today."
+    already = s.get("last_judged") == day or (misses and s.get("last_strike") == day)
+    if already:
+        if not misses:
+            return s, "ok", "ALL CLEAR", ""
+        lvl = s["level"]
+        if lvl == 0:
+            return s, "rem", "REMINDER", "First serious miss – reminder only."
+        return s, f"w{lvl}", LEVEL_TXT[lvl], f"Serious miss after being told – {LEVEL_TXT[lvl]}."
+    s["last_judged"] = day
     if not misses:
         s["clean_days"] = s.get("clean_days", 0) + 1
         if s["clean_days"] >= cfg["rules"]["clean_days_reset"]:

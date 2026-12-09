@@ -87,6 +87,10 @@ relief:                 # one-day relief: report_day -> list of user ids (+ mess
     users: ["1126240000001269033", "1126240000001313001"]   # Alisha, Gurbakshish
     message: "Well done! You have contacted all the leads that were created by you or assigned to you. Because of this effort, we are giving you relief today – no warning. Please keep it up: contact every lead created or assigned to you within 24 hours, every day."
 
+warning_pause:          # NO warning emails/drafts for these users from `from` (report day) until Mannveer removes them.
+                        # A serious miss = "SERIOUS MISS – REMINDER", recorded, level stays 0. Runbook 2d.
+  "1126240000018776001": {from: "2026-12-08", name: Indresh Kaur Gill, set: "Mannveer 9 Dec 2026"}
+
 rules:
   warning_window_start: "2026-11-20"   # leads/tasks before this = backlog (never warn)
   lead_hours: 24

@@ -42,12 +42,38 @@ def staff(z, cfg, office):
                     "branch": branch_of(cfg, office, u["id"])})
     return sorted(out, key=lambda s: (s["branch"], s["full_name"]))
 
+_RETAINED = None
+
+def retained_links(z):
+    """Runbook 4a.1: ids of retained deals (Initial_Payment_Confirmation = 'Yes', any date), their contacts, and the
+    leads converted into them (last 90 days). Activities linked to any of these never count. Cached per run."""
+    global _RETAINED
+    if _RETAINED is not None:
+        return _RETAINED
+    ids = set()
+    try:
+        deals = z.coql("select Contact_Name from Deals where Initial_Payment_Confirmation = 'Yes'")
+        dids = {d["id"] for d in deals}
+        ids |= dids | {(d.get("Contact_Name") or {}).get("id") for d in deals}
+        since = (datetime.now(ZoneInfo("Asia/Kolkata")) - timedelta(days=90)).isoformat(timespec="seconds")
+        for l in z.coql(f"select Converted_Deal from Leads where (Converted__s = true and Converted_Date_Time >= '{since}')"):
+            if (l.get("Converted_Deal") or {}).get("id") in dids:
+                ids.add(l["id"])
+        ids.discard(None)
+        print(f"Retained-client exclusion: {len(dids)} retained deals, {len(ids)} linked ids")
+    except Exception as e:
+        print("Retained-client exclusion skipped (query failed):", str(e)[:200])
+    _RETAINED = ids
+    return ids
+
 def collect(z, cfg, office, day, users):
     """Per-user facts for the report day + live pending state."""
     o = cfg["offices"][office]; tz = o["tz"]
     a, b = day_window(tz, day)
     A, B = iso(a), iso(b)
     ws = datetime.combine(datetime.strptime(cfg["rules"]["warning_window_start"], "%Y-%m-%d"), dtime(0), ZoneInfo(tz))
+    today = datetime.now(ZoneInfo(tz)).date().isoformat()
+    skip = retained_links(z)          # runbook 4a.1: retained clients never count as overdue / pending
     res = {}
     for u in users:
         uid = u["id"]
@@ -84,16 +110,23 @@ def collect(z, cfg, office, day, users):
                 if k:
                     touch[k] = min(touch.get(k, t), t)
         leads = [{"id": l["id"], "name": l.get("Full_Name") or "Lead", "source": l.get("Lead_Source") or "",
-                  "created": P(l["Created_Time"]), "first_touch": touch.get(l["id"])} for l in owned]
+                  "created": P(l["Created_Time"]), "first_touch": touch.get(l["id"])} for l in owned if l["id"] not in skip]
         # open tasks / scheduled calls due in the warning window
-        open_tasks = q("select Subject, Due_Date, Status, What_Id from Tasks where (Owner = '{U}' and Due_Date >= '" + cfg["rules"]["warning_window_start"] + "' and Status not in ('Completed'))")
-        open_calls = q("select Call_Start_Time, Outgoing_Call_Status, What_Id from Calls where (Owner = '{U}' and Outgoing_Call_Status = 'Overdue')")
+        # Runbook 3: overdue = Due_Date BEFORE today (local), not completed. Tasks due today or later are not overdue.
+        open_tasks = [t for t in q("select Subject, Due_Date, Status, What_Id, Who_Id from Tasks where (Owner = '{U}' and Due_Date >= '" + cfg["rules"]["warning_window_start"] + "' and Status not in ('Completed'))")
+                      if (t.get("Due_Date") or "9999") < today]
+        open_calls = q("select Call_Start_Time, Outgoing_Call_Status, What_Id, Who_Id from Calls where (Owner = '{U}' and Outgoing_Call_Status = 'Overdue')")
         res[uid] = {"user": u, "leads_in": leads_in, "leads_new": leads_new, "notes": notes, "made": made, "sched": sched,
                     "tasks_created": tasks, "deals": deals, "retained": retained, "crm_events": [e for e in crm_events if e],
                     "leads": leads, "open_tasks": open_tasks, "open_calls": open_calls,
                     "breakdown": {"lead updates": len(leads_mod), "leads created": len(leads_new), "notes": len(notes),
                                   "calls": len(calls), "tasks": len(tasks), "deal updates": len(dmod)}}
-    # drop activities whose lead is now owned by Reema (runbook 4a)
+    # drop activities of retained clients (runbook 4a.1)
+    linked = lambda x: (x.get("What_Id") or {}).get("id") in skip or (x.get("Who_Id") or {}).get("id") in skip
+    for r in res.values():
+        r["open_tasks"] = [t for t in r["open_tasks"] if not linked(t)]
+        r["open_calls"] = [c for c in r["open_calls"] if not linked(c)]
+    # drop activities whose lead is now owned by Reema (runbook 4a.3)
     what = {i.get("What_Id", {}).get("id") for r in res.values() for i in r["open_tasks"] + r["open_calls"] if i.get("What_Id")}
     what.discard(None)
     if what:

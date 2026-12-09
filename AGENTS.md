@@ -47,6 +47,7 @@ where it lives, and the rules you must never break.
 | Runbook (the rules) | `docs/RUNBOOK.md` (same text as project doc `claude/surrey-daily-email-runbook.md`) | Source of truth for every rule |
 | Email templates | `worker/src/email_engine.py`, `worker/src/email_engine_extra.py` (same as project docs `claude/surrey-email-engine*.py`) | HTML of every email |
 | Backup sender | `.github/workflows/backup-emails.yml` + `worker/src/run.py` | Sends only emails missing from the Zoho Mail Sent folder |
+| On-time trigger | `supabase/email_triggers.sql` (Supabase pg_cron → GitHub API) | Starts both workflows at the exact minute (GitHub's own cron is hours late) |
 | Daily copy | `.github/workflows/copy-to-mannveer.yml` + `run.py --copy` | Sends every email only to Mannveer with “[COPY]” and a forward-to box |
 | Settings | `worker/config/settings.yaml` | Offices, roles, branches, targets, personal targets, CC, holidays, grace |
 | Shared state | Supabase table `worker_state` | `strike_log.json`, `three_pm_log.json`, `sent_log.json`, `staff_dates.json` |
@@ -73,6 +74,29 @@ India 3 PM `trig_01TBfgXqeYbfzTWFqaS5D74u` · Canada 3 PM `trig_01GpdnEqUGuA6vNk
 with `USAGE_LIMIT_REACHED` and the GitHub backup covers the gap.
 
 GitHub cron is UTC. IST = UTC+5:30. BC = UTC-7 all year (tzdata: BC on permanent daylight time).
+
+### 3b. How the GitHub workflows start (IMPORTANT)
+GitHub's own `schedule:` is **not reliable**: in Dec 2026 runs started **7–13 hours late**, so every backup run was
+skipped ("outside local window") and nothing was ever sent. Fix (10 Dec 2026):
+1. **Supabase pg_cron** (project surrey-dashboard) calls the GitHub API `workflow_dispatch` at the exact times
+   (backup: input `job`, copy: inputs `what` + `timed=true`). File: `supabase/email_triggers.sql`.
+   Needs the secret `github_dispatch_token` in Supabase `app_secrets` (fine-grained token, this repo only,
+   Actions: read & write, expires after 1 year → renew it).
+2. GitHub's `schedule:` stays as a fallback. Every job has a `--window` (local hours). A run that starts late
+   sends nothing and shows a **yellow warning** "Started late – outside local window".
+3. Duplicate starts are harmless: the backup checks the Zoho Mail Sent folder + `sent_log.json`; copies are sent once per day.
+
+**Live or test?** Repo variable `TEST_MODE` (Settings → Secrets and variables → Actions → Variables).
+Missing or `1` = backup emails go ONLY to mannveer@surreyic.com with "[TEST]". `0` = real staff / managers / bosses.
+Only Mannveer decides this.
+
+### 3c. Is the backup really working? (a green tick is NOT proof)
+- Actions → *Backup emails* → open a run → step "Send missing emails". Lines mean:
+  `SENT:` sent now · `Claude already sent it today, skip` = fine, Claude did it · `::warning::Started late` = this
+  run came too late and sent nothing · `DRY:` test build only.
+- Supabase: `select * from email_trigger_status;` → 204 = GitHub accepted the on-time start; 401 = token expired.
+- Supabase: `select jobname, schedule, active from cron.job where jobname like 'email-%';` → 14 jobs.
+- Every email sent by the backup is also saved in Supabase `email_log` and visible in the dashboard "Emails" tab.
 
 ---
 
@@ -124,12 +148,22 @@ Retained numbers can rise after a report runs: staff often mark “payment Yes�
 - Email bodies over ~60 KB are rejected by Zoho Mail; keep under ~45 KB (pending list capped at 15).
 - GitHub Actions logs of a public repo are public: the code prints only record IDs, never email bodies.
 - GitHub minutes are free because the repo is public.
+- **GitHub `schedule:` runs can start hours late or not at all** (also in S-dashboard: its hourly sync ran ~2×/day).
+  Never rely on it for timing – use the Supabase pg_cron trigger (section 3b).
+- The backup must never raise a warning level twice for the same report day: `rules.decide()` checks
+  `last_judged` / `last_strike`, and `run_staff` saves a level only for people whose email the backup itself sent.
+- In TEST mode the backup never changes warning levels or the 3 PM log (staff did not get those emails).
+- "Overdue" = due **before today** (local). Tasks due today or later are not overdue.
+- Staff emails are ~45–52 KB; Zoho rejects ~60 KB. `run_staff` shrinks the lists (and as a last resort drops the
+  6-day chart) when an email is too big.
 
 ---
 
 ## 7. How to test safely
 
 1. Offline: `cd worker && python src/run.py staff --office india --dry` (needs `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY`).
+   Or on GitHub with no secrets on your machine: Actions → *Backup emails* → Run workflow → leave `job` empty,
+   pick mode/office, `dry` = true. It reads live Zoho, builds every email, sends nothing, saves nothing.
 2. Copy to Mannveer only: Actions → *Daily copy of all emails to Mannveer* → Run workflow → `what` = india-staff.
 3. Rebuild template samples: `python worker/tools/build_previews.py`.
 4. Check a number against Zoho with a COQL query before trusting a change.
@@ -137,12 +171,37 @@ Retained numbers can rise after a report runs: staff often mark “payment Yes�
 ## 8. Secrets and settings (names only)
 
 GitHub repo secret `SUPABASE_SERVICE_ROLE_KEY` (Supabase secret key) · optional `ZOHO_CLIENT_ID`, `ZOHO_CLIENT_SECRET`,
-`ZOHO_REFRESH_TOKEN` · repo variable `TEST_MODE` (1 = backup sends only to Mannveer, 0 = live).
-Supabase `app_secrets`: zoho_client_id, zoho_client_secret, zoho_refresh_token, zoho_access_token, sync_key.
+`ZOHO_REFRESH_TOKEN` · repo variable `TEST_MODE` (missing/1 = backup sends only to Mannveer, 0 = live).
+Supabase `app_secrets`: zoho_client_id, zoho_client_secret, zoho_refresh_token, zoho_access_token, sync_key,
+github_dispatch_token (on-time trigger, section 3b).
 Zoho Self Client (api-console.zoho.in) scopes: ZohoCRM.coql.READ, ZohoCRM.modules.READ, ZohoCRM.users.READ,
 ZohoPeople.attendance.READ, ZohoSign.documents.READ, ZohoMail.messages.CREATE, ZohoMail.messages.READ.
 
-## 9. Change log
+## 9. How to change common things (where to edit)
+
+| Change | Edit | Also update |
+|---|---|---|
+| Personal monthly target / 10-Dec style deadline target | `worker/config/settings.yaml` → `personal_targets` / `deadline_target` | runbook 11.5 / 12.6, this file §4 |
+| Branch target, branch manager, CC | `settings.yaml` → `branch_managers`, `branch_report_cc`, `ludhiana_staff_cc`, `boss_to` | runbook 3b / 9 |
+| Karnal staff / someone out of scope | `settings.yaml` → `branches.karnal` / `out_of_scope_users` | runbook 2b |
+| Grace, one-day relief, pause warnings for a person | `settings.yaml` → `grace_until` / `relief` / `warning_pause` | runbook 2d |
+| Office holiday | `settings.yaml` → `offices.<office>.holidays` | runbook 1 |
+| Email look / text | `worker/src/email_engine.py`, `email_engine_extra.py`, then `python worker/tools/build_previews.py` | upload both files to the Claude project |
+| Warning rules | `worker/src/rules.py` | runbook 4 |
+| What is counted (calls, overdue, retained…) | `worker/src/data.py` | runbook 3, this file §5 |
+| Send times | workflow `cron:` lines **and** `supabase/email_triggers.sql` (same UTC times) **and** the Claude.ai tasks | this file §3 |
+| Backup live / test | repo variable `TEST_MODE` (0 = live) | – |
+
+The Claude.ai project must hold the same text as this repo: `docs/RUNBOOK.md` → project doc
+`claude/surrey-daily-email-runbook.md`, `worker/src/email_engine.py` → `claude/surrey-email-engine.py`,
+`worker/src/email_engine_extra.py` → `claude/surrey-email-engine-extra.py`. After changing one side, copy it to the other.
+
+## 10. Change log
+- 2026-12-10 – Backup made reliable and accurate: on-time start from Supabase pg_cron (GitHub cron was 7–13 h late,
+  so the backup never sent anything); late runs show a warning; no double warning levels; Indresh warning pause
+  (`warning_pause`); overdue = due before today; retained-client exclusion (4a.1); level 3+ → "[DRAFT – NOT SENT]"
+  to Mannveer; boss "Warnings issued" from the Sent folder; 11 Dec boss decision lists who missed the 10 Dec target;
+  email size guard; copies sent once per day.
 - 2026-12-07 – 10 December deadline targets for Ludhiana (staff block + branch table).
 - 2026-12-05 – Repo created: templates, backup sender, daily copy workflow, runbook, personal targets,
   retainment-check justification, leads-vs-retained 6-day chart, Note from Mannveer, attendance block.
