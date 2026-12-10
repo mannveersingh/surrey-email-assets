@@ -107,8 +107,11 @@ def _band(t, compact=False):
 
 
 def shell(title, subtitle, body, width=640):
-    import themes as TH
-    t = TH.CURRENT
+    try:
+        import themes as TH            # weekly look (repo worker/src/themes.py); without it = classic look
+        t = TH.CURRENT
+    except ImportError:
+        TH, t = None, None
     if t:
         icon = TH.icon_for(title)
         banner = f"""<tr><td class="px" style="{GRAD}padding:20px 28px;{FONT}color:#fff;">
@@ -134,7 +137,7 @@ def shell(title, subtitle, body, width=640):
 <tr><td class="px" style="{GRAD}padding:20px 28px;{FONT}color:#FFE3E4;font-size:11px;line-height:1.8;" align="center">
  <b style="color:#fff;font-size:12px;">Surrey Immigration Consultancy</b><br>Surrey, BC &nbsp;·&nbsp; Ludhiana &nbsp;·&nbsp; Karnal{foot}
 </td></tr></table></td></tr></table></body></html>"""
-    return TH.recolor(out, t)
+    return TH.recolor(out, t) if t else out
 
 def kpis(items, rows2=None):
     if rows2:

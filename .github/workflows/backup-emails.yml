@@ -1,8 +1,9 @@
 name: Backup emails (runs only if Claude did not send)
 
-# Claude.ai scheduled tasks send every email first.
-# ~45 minutes later this workflow wakes up, looks in the Zoho Mail Sent folder,
-# and sends ONLY the emails that are missing (for example when Claude usage is full).
+# Since 11 Dec 2026 Mannveer has PAUSED the Claude.ai email tasks: this workflow is the MAIN sender.
+# Supabase pg_cron starts it at Claude's old times (supabase/claude_off_mode.sql, Part A – permanent).
+# Every run still looks in the Zoho Mail Sent folder first and sends ONLY the emails that are missing,
+# so the later slots below are safe re-checks. The look of every email changes weekly (worker/src/themes.py).
 #
 # TWO WAYS IT STARTS (both are needed – see AGENTS.md section 3b):
 #  1. ON TIME: Supabase pg_cron calls the GitHub API (workflow_dispatch, input `job`) at the times below.

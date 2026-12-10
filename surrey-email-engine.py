@@ -13,15 +13,15 @@ RED, DARK, GREY, LINE, SOFT = "#C8102E", "#2B2B2B", "#5F6670", "#EBD3D5", "#FBF6
 DEEP, PINK = "#8A0F17", "#FDF1F1"
 GREEN, AMBER = "#15803D", "#B45309"
 GRAD = f"background-color:{DEEP};background-image:linear-gradient(120deg,#7A0C14 0%,{DEEP} 35%,#B3121F 70%,{RED} 100%);"
-FONT = "font-family:Inter,'Segoe UI',Roboto,Arial,Helvetica,sans-serif;"
+FONT = "font-family:Inter,'Segoe UI',Arial,sans-serif;"   # short: it is repeated ~60 times (email size limit)
 E = lambda t: html.escape(str(t)) if t is not None else ""
 
+# PHONES: SAME LAYOUT AS DESKTOP (Mannveer, 10 Dec 2026) – nothing is stacked or hidden, only text and spacing
+# get smaller so the whole desktop design fits the screen and the email stays short.
 CSS = """<style>
 .kpi{box-sizing:border-box}
 .mshow{display:none}
 @media only screen and (max-width:640px){
- /* PHONES: SAME LAYOUT AS DESKTOP (Mannveer, 10 Dec 2026) – nothing is stacked or hidden, only text and
-    spacing get smaller so the whole desktop design fits the screen and the email stays short. */
  .wrap{padding:0!important}
  .card{border-radius:0!important;border-left:0!important;border-right:0!important}
  .px{padding-left:10px!important;padding-right:10px!important;font-size:12.5px!important}
@@ -52,27 +52,92 @@ CSS = """<style>
  .stt .sl{font-size:8.5px!important}
  .trk div{font-size:8px!important}
  .trk{padding:4px 0!important}
+ .hdc{font-size:8.5px!important;letter-spacing:.4px!important}
+ .bic{width:44px!important;height:44px!important;line-height:44px!important;font-size:21px!important}
+ .band{padding:8px 6px 9px!important}
+ .chip{font-size:9px!important;padding:3px 7px!important;margin:2px 1px!important}
+ .mot{font-size:11.5px!important}
 }
 </style>"""
 
+def _hdr(t):
+    """Header row: logo + desk name. Layout changes with the weekly theme (themes.py)."""
+    lay = (t or {}).get("header", "classic")
+    if lay == "centered":
+        return f"""<tr><td class="px" align="center" style="padding:16px 28px 12px;background:#fff;">
+ <img class="logo" src="{LOGO}" alt="Surrey Immigration Consultancy" width="92" style="display:block;margin:0 auto;width:92px;height:auto;border:0;">
+ <div class="hdc" style="{FONT}font-size:10.5px;letter-spacing:1.6px;text-transform:uppercase;color:{GREY};margin-top:8px;"><b style="color:{DEEP};">Surrey Immigration Consultancy</b> &nbsp;·&nbsp; CRM Performance Desk</div>
+</td></tr>"""
+    right = f'<b style="color:{DEEP};font-size:13px;">Surrey Immigration Consultancy</b><br>CRM Performance Desk'
+    if lay == "badge":
+        right = (f'<b style="color:{DEEP};font-size:13px;">Surrey Immigration Consultancy</b><br>'
+                 f'<span style="display:inline-block;margin-top:4px;background:{DEEP};color:#fff;font-size:9.5px;font-weight:700;letter-spacing:1px;'
+                 f'padding:3px 9px;border-radius:999px;text-transform:uppercase;">⚙ Automated · {E(t["weekday"])} edition</span>')
+    return f"""<tr><td class="px" style="padding:16px 28px;background:#fff;">
+ <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+  <td width="110" class="hdr-l" valign="middle"><img class="logo" src="{LOGO}" alt="Surrey Immigration Consultancy" width="100" style="display:block;width:100px;height:auto;border:0;"></td>
+  <td align="right" valign="middle" class="hdr-r" style="{FONT}font-size:12px;color:{GREY};line-height:1.6;">{right}</td>
+ </tr></table></td></tr>"""
+
+
+def _strip(cols, hgt=5):
+    cells = "".join(f'<td style="background:{c};height:{hgt}px;line-height:{hgt}px;font-size:0;">&nbsp;</td>' for c in cols)
+    return f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="table-layout:fixed;"><tr>{cells}</tr></table>'
+
+
+def _band(t, compact=False):
+    """The graphic band under the banner: colour strip (changes daily), automation chips, this week's motto.
+    compact (very long emails, Zoho size limit): motto + strip only."""
+    chip = lambda x: (f'<span class="chip" style="display:inline-block;margin:3px;background:#fff;border:1px solid {LINE};color:{DEEP};'
+                      f'font:700 10.5px Arial,sans-serif;padding:4px 10px;border-radius:99px;white-space:nowrap;">{x}</span>')
+    chips = chip("⚙️ Automated report") + chip("📡 Live Zoho CRM data") + chip(f'🗓️ {E(t["weekday"])} edition')
+    if t.get("focus"):
+        chips += chip(f'🎯 {E(t["focus"])}')
+    if compact:
+        chips = ""
+    motto = (f'<div class="mot" style="{FONT}font-size:13px;font-style:italic;color:{DEEP};margin-top:6px;line-height:1.5;">'
+             f'💡 “{E(t["motto"])}”</div>')
+    if t.get("band") == "chips":
+        inner = f'<div style="font-size:0;">{chips}</div>{motto}'
+        return (f'<tr><td class="px band" align="center" style="background:{t["band_bg"]};padding:12px 22px 12px;border-bottom:1px solid {LINE};">{inner}</td></tr>'
+                f'<tr><td style="padding:0;">{_strip(t["strip"], 3)}</td></tr>')
+    return (f'<tr><td style="padding:0;">{_strip(t["strip"], 5)}</td></tr>'
+            f'<tr><td class="px band" align="center" style="background:{t["band_bg"]};padding:10px 22px 12px;border-bottom:1px solid {LINE};">'
+            f'{motto}<div style="font-size:0;margin-top:6px;">{chips}</div></td></tr>')
+
+
 def shell(title, subtitle, body, width=640):
-    return f"""<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{E(title)}</title>{CSS}</head>
+    try:
+        import themes as TH            # weekly look (repo worker/src/themes.py); without it = classic look
+        t = TH.CURRENT
+    except ImportError:
+        TH, t = None, None
+    if t:
+        icon = TH.icon_for(title)
+        banner = f"""<tr><td class="px" style="{GRAD}padding:20px 28px;{FONT}color:#fff;">
+ <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td valign="middle" style="{FONT}color:#fff;">
+  <div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#FFD6D8;font-weight:700;">{E(title)}</div>
+  <div class="h1" style="font-size:22px;font-weight:800;margin-top:6px;line-height:1.3;color:#fff;">{subtitle}</div></td>
+  <td width="72" align="right" valign="middle"><div class="bic" style="width:62px;height:62px;line-height:62px;border-radius:50%;text-align:center;font-size:30px;background:rgba(255,255,255,.14);border:2px solid rgba(255,255,255,.38);">{icon}</div></td>
+ </tr></table></td></tr>{_band(t, len(body) > 47000)}"""
+        foot = (f'<br><span style="font-size:10px;opacity:.85;">Generated automatically from live Zoho CRM data · {E(t["weekday"])} edition</span>')
+    else:
+        banner = f"""<tr><td class="px" style="{GRAD}padding:22px 28px;{FONT}color:#fff;">
+  <div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#FFD6D8;font-weight:700;">{E(title)}</div>
+  <div class="h1" style="font-size:22px;font-weight:800;margin-top:6px;line-height:1.3;color:#fff;">{subtitle}</div>
+</td></tr>"""
+        foot = ""
+    out = f"""<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{E(title)}</title>{CSS}</head>
 <body style="margin:0;padding:0;background:#F4EEEE;{FONT}color:{DARK};">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="wrap" style="background:#F4EEEE;padding:28px 12px;"><tr><td align="center">
 <table role="presentation" width="{width}" cellpadding="0" cellspacing="0" class="card" style="max-width:{width}px;width:100%;background:#fff;border-radius:14px;overflow:hidden;border:1px solid #E7D2D3;">
-<tr><td class="px" style="padding:16px 28px;background:#fff;">
- <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-  <td width="110" class="hdr-l" valign="middle"><img class="logo" src="{LOGO}" alt="Surrey Immigration Consultancy" width="100" style="display:block;width:100px;height:auto;border:0;"></td>
-  <td align="right" valign="middle" class="hdr-r" style="{FONT}font-size:12px;color:{GREY};line-height:1.6;"><b style="color:{DEEP};font-size:13px;">Surrey Immigration Consultancy</b><br>CRM Performance Desk</td>
- </tr></table></td></tr>
-<tr><td class="px" style="{GRAD}padding:22px 28px;{FONT}color:#fff;">
-  <div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#FFD6D8;font-weight:700;">{E(title)}</div>
-  <div class="h1" style="font-size:22px;font-weight:800;margin-top:6px;line-height:1.3;color:#fff;">{subtitle}</div>
-</td></tr>
+{_hdr(t)}
+{banner}
 {body}
 <tr><td class="px" style="{GRAD}padding:20px 28px;{FONT}color:#FFE3E4;font-size:11px;line-height:1.8;" align="center">
- <b style="color:#fff;font-size:12px;">Surrey Immigration Consultancy</b><br>Surrey, BC &nbsp;·&nbsp; Ludhiana &nbsp;·&nbsp; Karnal
+ <b style="color:#fff;font-size:12px;">Surrey Immigration Consultancy</b><br>Surrey, BC &nbsp;·&nbsp; Ludhiana &nbsp;·&nbsp; Karnal{foot}
 </td></tr></table></td></tr></table></body></html>"""
+    return TH.recolor(out, t) if t else out
 
 def kpis(items, rows2=None):
     if rows2:

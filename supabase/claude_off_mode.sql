@@ -10,6 +10,11 @@
 -- !! Do not leave this on once Claude works again: Claude and GitHub would start at the same minute and could
 -- !! both send. PART C switches back automatically; change its date to the day the limit resets.
 -- ============================================================================================================
+-- STATUS 11 Dec 2026: Mannveer PAUSED his Claude.ai email tasks for good – GitHub is now the MAIN sender at
+-- Claude's times. Part A stays ON. The automatic switch-back (Part C, job `email-claude-back-on`) was switched
+-- OFF, not deleted:   select cron.alter_job((select jobid from cron.job where jobname = 'email-claude-back-on'), active := false);
+-- If Mannveer ever turns the Claude.ai tasks back on: run PART B first (otherwise both send at the same minute).
+-- ============================================================================================================
 
 -- PART A – switch ON (GitHub at Claude's times)
 select cron.alter_job((select jobid from cron.job where jobname = 'email-backup-preview'),        schedule := '30 1 * * 1-6');   -- 7:00 AM IST

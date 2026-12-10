@@ -31,7 +31,7 @@ add a section to it at the end of every session.
                     │ + employee form: birthdays)  Sign (agreements)  Mail (send)│
                     └──────┬──────────────────────┬───────────────────────┬──────┘
                            │                      │                       │
-  ① Claude.ai scheduled tasks (main sender)   ② GitHub Actions (this repo)   ③ Supabase project
+  ① Claude.ai scheduled tasks (PAUSED 11 Dec) ② GitHub Actions (MAIN sender) ③ Supabase project
      read the runbook + templates from the       • Backup emails  (send only     "surrey-dashboard"
      Claude project, query Zoho by MCP,            what Claude missed)          • pg_cron every 10 min →
      send real emails to staff                   • Daily copy to Mannveer         edge fn zoho-sync copies
@@ -45,7 +45,7 @@ add a section to it at the end of every session.
 
 | Part | Where | What it does |
 |---|---|---|
-| Claude.ai scheduled tasks | claude.ai, project "Surrey Immigration user Daily activity" | Main sender of every email (section 3) |
+| Claude.ai scheduled tasks | claude.ai, project "Surrey Immigration user Daily activity" | **PAUSED by Mannveer since 11 Dec 2026** – GitHub Actions is now the main sender at the same times (section 3b) |
 | Runbook (the rules) | `docs/RUNBOOK.md` (same text as project doc `claude/surrey-daily-email-runbook.md`) | Source of truth for every rule |
 | Email templates | `worker/src/email_engine.py`, `worker/src/email_engine_extra.py` (same as project docs `claude/surrey-email-engine*.py`) | HTML of every email |
 | Backup sender | `.github/workflows/backup-emails.yml` + `worker/src/run.py` | Sends only emails missing from the Zoho Mail Sent folder |
@@ -74,8 +74,10 @@ add a section to it at the end of every session.
 
 Claude.ai task IDs: India 9:30 `trig_01HbcbTNbaHUjJXHrJQCUXMT` · Canada 9:30 `trig_01SnPriXuiu5cMZ12dUm85T8` ·
 India 3 PM `trig_01TBfgXqeYbfzTWFqaS5D74u` · Canada 3 PM `trig_01GpdnEqUGuA6vNkg1MuC341` · Boss `trig_013LSrkGx7rNbYvb1RS7wiDA` ·
-7 AM preview `trig_016cWrr1nVKt1X8AKL32RDTg`. **Never disable them** (Mannveer’s rule). When Claude usage is full they fail
-with `USAGE_LIMIT_REACHED` and the GitHub backup covers the gap.
+7 AM preview `trig_016cWrr1nVKt1X8AKL32RDTg`. **Since 11 Dec 2026 Mannveer has PAUSED these tasks himself** ("send from
+GitHub Actions in its time"). GitHub Actions is the **main sender** and sends every email at the times in the "Claude.ai task"
+column (pg_cron first slot); the later slots are its own safety re-checks. Do not turn the Claude tasks back on without
+Mannveer – if he does, run PART B of `supabase/claude_off_mode.sql` first.
 
 GitHub cron is UTC. IST = UTC+5:30. BC = UTC-7 all year (tzdata: BC on permanent daylight time).
 
@@ -92,9 +94,10 @@ skipped ("outside local window") and nothing was ever sent. Fix (10 Dec 2026):
 
 **Claude usage used up? → "Claude-off mode"** (`supabase/claude_off_mode.sql`). Part A moves the first slot of each
 backup job to **Claude's own time** (7:00 / 9:30 / 3:00 PM IST, 9:30 AM / 3:00 PM / 6:00 PM PT), so staff get their
-emails on time with no Claude at all. Part C switches back automatically on the reset day. **ON since 10 Dec 2026,
-switches back Mon 14 Dec 2026 00:00 UTC** (job `email-claude-back-on`, removes itself). Never leave it on when Claude
-works – both would start at the same minute.
+emails on time with no Claude at all. **ON since 10 Dec 2026 and now PERMANENT (11 Dec 2026)** – Mannveer paused the
+Claude.ai tasks, so GitHub is the main sender. The automatic switch-back job `email-claude-back-on` is **inactive**
+(`active = false`, kept, not deleted). Only if the Claude tasks are switched on again: run PART B, otherwise both start
+at the same minute.
 
 **Live or test?** Repo variable `TEST_MODE` (Settings → Secrets and variables → Actions → Variables).
 Missing or `1` = backup emails go ONLY to mannveer@surreyic.com with "[TEST]". `0` = real staff / managers / bosses.
@@ -212,6 +215,7 @@ ZohoPeople.attendance.READ, ZohoSign.documents.READ, ZohoMail.messages.CREATE, Z
 | Grace, one-day relief, pause warnings for a person | `settings.yaml` → `grace_until` / `relief` / `warning_pause` | runbook 2d |
 | Office holiday | `settings.yaml` → `offices.<office>.holidays` | runbook 1 |
 | Email look / text | `worker/src/email_engine.py`, `email_engine_extra.py`, then `python worker/tools/build_previews.py` | upload both files to the Claude project |
+| Weekly look (6 themes, rotates every Monday by itself) | `worker/src/themes.py`; `settings.yaml` → `email_theme` (`enabled`, `fixed`) | previews in `templates/previews/themes/` |
 | Warning rules | `worker/src/rules.py` | runbook 4 |
 | What is counted (calls, overdue, retained…) | `worker/src/data.py` | runbook 3, this file §5 |
 | Send times | workflow `cron:` lines **and** `supabase/email_triggers.sql` (same UTC times) **and** the Claude.ai tasks | this file §3 |
@@ -223,6 +227,14 @@ The Claude.ai project must hold the same text as this repo: `docs/RUNBOOK.md` �
 `worker/src/email_engine_extra.py` → `claude/surrey-email-engine-extra.py`. After changing one side, copy it to the other.
 
 ## 10. Change log
+- 2026-12-11 (later) – Mannveer **paused the Claude.ai email tasks**: GitHub Actions is now the main sender at Claude's
+  times (Claude-off mode permanent, switch-back job inactive). **Weekly look** (`worker/src/themes.py`): every email
+  (staff, 3 PM, branch, preview, boss, target result) gets one of 6 tested looks – Surrey Crimson, Midnight Navy, Graphite,
+  Royal Plum, Deep Teal, Wine & Gold – changing every Monday by itself: header layout, banner icon, a band with
+  "automated / live Zoho data / <day> edition" chips, a colour strip that changes daily and a weekly motto. Kiro writes
+  the motto once a week (checked: no digits, no names, no HR words; else a fixed motto) and it is kept in
+  `worker_state` → `email_theme.json`. Red / green / amber keep their meaning in every theme. The AI never changes
+  HTML, numbers or warnings. Very long emails get a compact band (Zoho size limit).
 - 2026-12-11 – **Deadline result day (runbook 12.8, `worker/src/deadline.py`)**, asked by Mannveer: on the first email after a
   deadline every person gets 🏆 achieved / ⏳ payment confirmation pending (Deals `Initial_Payment_Request` ticked, not confirmed –
   ask accounts + branch manager) / ⚠️ not achieved (strict, why, justification, meet the branch manager, **+1 warning level once per

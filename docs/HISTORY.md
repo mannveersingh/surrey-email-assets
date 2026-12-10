@@ -160,14 +160,40 @@ someone absent on the result day gets a separate "Retainment Target Result" emai
 Two pushes were blocked by the auto-mode privacy check because the text named staff with warning data – keep names, levels and
 results out of this public repo, its commit messages and the Actions logs.
 
+### 11 Dec 2026 (early morning IST, later) – Claude tasks paused, weekly email look
+**Asked:** add graphics to every email template and change the style so the emails do not look the same every day; the
+look must update **every week automatically** (Kiro allowed), with no human work, but data must stay accurate. Mannveer
+**paused all his Claude.ai email tasks** – GitHub Actions must send every email at Claude's times. Update GitHub
+Actions, both repos, Supabase and the dashboard, keep this file updated, everything professional.
+
+**Done:**
+- Supabase: Claude-off mode (GitHub at Claude's times) is now **permanent**. The automatic switch-back job
+  `email-claude-back-on` was switched **off** (`active = false`), not deleted. If the Claude tasks are ever switched back
+  on, run PART B of `supabase/claude_off_mode.sql` first. AGENTS.md §2/§3/§3b, runbook 1 + 12.4 and the workflow
+  comment now say GitHub is the main sender.
+- `worker/src/themes.py`: 6 tested looks (Surrey Crimson, Midnight Navy, Graphite, Royal Plum, Deep Teal, Wine & Gold),
+  one per ISO week, chosen by the week number (no state needed, every run in a week looks the same). Each has its own
+  colours, header layout (classic / centered / "Automated · <day> edition" badge), a banner icon per email kind
+  (📊 ⏰ 🏢 📈 🛡️ 🏆), a band with chips (automated report, live Zoho CRM data, <day> edition, weekly focus), a colour
+  strip that shifts every day and a weekly motto. Applied in `shell()`, so every template gets it. Red / green / amber
+  keep their meaning.
+- Kiro writes the motto + focus once per week (first run of the week) – checked: no digits, no names, no HR words, short
+  plain text, not a repeat; else a fixed motto. Stored in `worker_state` → `email_theme.json`. A dry run never saves it.
+  The AI never changes HTML, numbers, warnings or recipients.
+- Size: the font list was shortened and very long emails get a compact band (motto only), so the Zoho ~60 KB limit
+  is still respected (net change on the biggest emails under 1 KB).
+- Switch: `settings.yaml` → `email_theme.enabled` (false = classic red) or `fixed: navy` etc. to keep one look.
+- Previews: `templates/previews/` (this week's look) and `templates/previews/themes/` (all six, staff + branch).
+
 ---
 
 ## Open items / reminders
 
 | When | What |
 |---|---|
-| Mon 14 Dec 2026 | Claude-off mode switches back by itself. If his limit is used up again, rerun parts A + C of `supabase/claude_off_mode.sql` with the new reset date. |
-| Before 14 Dec 2026 | Mannveer uploads the new runbook **and both engine files** (`surrey-daily-email-runbook.md`, `surrey-email-engine.py`, `surrey-email-engine-extra.py` in the repo root = copies of docs/RUNBOOK.md and worker/src/email_engine*.py) to the Claude.ai project, so Claude runs follow 12.8 for the 20 Dec result. |
+| Any time | Claude.ai email tasks are PAUSED (11 Dec) and GitHub is the main sender. The 14 Dec switch-back was switched off. If Mannveer turns the Claude tasks on again, run PART B of `supabase/claude_off_mode.sql` first. |
+| Only if Claude tasks are switched back on | Mannveer uploads the new runbook **and both engine files** (`surrey-daily-email-runbook.md`, `surrey-email-engine.py`, `surrey-email-engine-extra.py` in the repo root = copies of docs/RUNBOOK.md and worker/src/email_engine*.py) to the Claude.ai project, so Claude runs follow 12.8 for the 20 Dec result. |
 | Mon 21 Dec 2026 | First automatic result day for the 20 Dec target (Sunday deadline → Monday email). |
-| Every session | Check Claude.ai runs still write `last_judged` / levels to `worker_state.strike_log.json`. |
+| Every Monday | Check the first run of the week printed `Theme: week … saved` (Kiro motto). |
+| Every session (if Claude runs again) | Check Claude.ai runs still write `last_judged` / levels to `worker_state.strike_log.json`. |
 | Before 10 Dec 2027 | Renew the GitHub token `github_dispatch_token` in Supabase `app_secrets`, or the on-time starts stop (401 in `email_trigger_status`). |
