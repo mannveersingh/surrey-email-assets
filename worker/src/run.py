@@ -245,6 +245,14 @@ def charts_and_goals(z, cfg, office, day, users):
     return out
 
 # ------------------------------------------------------------------ STAFF + BRANCH
+def zero_call_line(f):
+    """'Things that are not correct': calls logged with 0:00 duration (as Claude writes it)."""
+    n = len(f["made"]); zc = sum(1 for c in f["made"] if not re.search(r"[1-9]", str(c.get("Call_Duration") or "")))
+    if not zc:
+        return []
+    return [(f"All {n} calls logged show 0:00 duration" if n > 1 else "Your call shows 0:00 duration") + " – please log real calls with the actual duration."] if zc == n \
+        else [f"{zc} of your {n} calls show 0:00 duration – please log the actual duration."]
+
 def run_staff(args, cfg, z):
     office = args.office
     if not args.day and is_holiday_today(cfg, office):
@@ -286,6 +294,9 @@ def run_staff(args, cfg, z):
                            "retained": len(f["retained"]), "converted": len(f["deals"]), "pending_leads": len(pend),
                            "late_leads": len(late), "missed_items": [m["name"] for m in misses][:5],
                            "clean_days": new_state.get("clean_days", 0),
+                           "zero_calls": sum(1 for c in f["made"] if not re.search(r"[1-9]", str(c.get("Call_Duration") or ""))),
+                           "deadline": (cg.get(uid) or {}).get("deadline"), "mtd": (cg.get(uid) or {}).get("mtd", 0),
+                           "goal": (cg.get(uid) or {}).get("goal"),
                            "oldest_pending": [p["name"] + " (" + p["created"].strftime("%d %b") + ")" for p in sorted(pend, key=lambda x: x["created"])[:3]]})
     texts = W.write(cfg, wfacts)
     hist = S.load("strike_history.json", [])
@@ -315,7 +326,8 @@ def run_staff(args, cfg, z):
                  {"name": "CRM", "minutes": minutes(ev, tz), "detail": ", ".join(f"{v} {k}" for k, v in f["breakdown"].items() if v)},
                  {"name": "Sign", "minutes": minutes(sign.get(uid, []), tz), "detail": "Agreements sent for signing"}]},
              "done": t["done"],
-             "incorrect": [f'{l["name"]} was contacted late ({hm(l["first_touch"])}, more than 24 hours after it arrived).' for l in r["late"][:5]],
+             "incorrect": [f'{l["name"]} was contacted late ({hm(l["first_touch"])}, more than 24 hours after it arrived).' for l in r["late"][:5]]
+                          + zero_call_line(f),
              "pending": [{"name": l["name"], "source": l["source"], "arrived": l["created"].strftime("%d %b %I:%M %p"), "id": l["id"]}
                          for l in sorted(r["pending"], key=lambda x: x["created"])],
              "pending_cap": 15,
@@ -336,6 +348,8 @@ def run_staff(args, cfg, z):
         sd = dates.get(u["email"]) or {}
         d.update(send_date=send_date, birthday=sd.get("birthday"), joined=sd.get("joined"))
         d["tips"] = t["tips"] + ([] if any("24 hours" in x for x in t["tips"]) else ["Please contact every lead created or assigned to you within 24 hours."])
+        if not t.get("ai"):
+            d["signoff"] = W.signoff(EE.pick_mood(d), u["first_name"], bool(r["misses"] or r["pending"] or d["overdue_items"]))
         html = EE.staff_email(d)
         # Zoho Mail rejects bodies around 60 KB (MORE_THAN_MAX_LENGTH, runbook 5.7). Shrink the long lists first;
         # only if it is still too big, leave out the 6-day chart. The heading still shows the full pending count.

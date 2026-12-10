@@ -209,6 +209,8 @@ The Claude.ai project must hold the same text as this repo: `docs/RUNBOOK.md` �
 - 2026-12-10 (later) – Claude weekly limit used up until Mon 14 Dec: "Claude-off mode" ON (GitHub sends at Claude's
   times, auto switch-back 14 Dec). Our own [COPY]/[TEST]/[DRAFT] emails no longer make the backup wait 15 minutes.
   Supabase sync now also stores converted leads (Zoho hides them in normal queries).
+  Backup fixed text now written like Claude's emails (intro with pending / calls / notes / target, 0:00-duration
+  calls under "not correct", personal sign-off by mood – runbook 11.7). Still only real numbers, no AI.
 - 2026-12-10 – Backup made reliable and accurate: on-time start from Supabase pg_cron (GitHub cron was 7–13 h late,
   so the backup never sent anything); late runs show a warning; no double warning levels; Indresh warning pause
   (`warning_pause`); overdue = due before today; retained-client exclusion (4a.1); level 3+ → "[DRAFT – NOT SENT]"
