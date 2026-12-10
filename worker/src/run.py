@@ -290,7 +290,7 @@ def run_staff(args, cfg, z):
         if not fr and carry and present and carry.get("end", "") >= (datetime.strptime(day, "%Y-%m-%d") - timedelta(days=21)).date().isoformat():
             fr = carry                    # result of a deadline that ended while this person was absent (runbook 12.8)
             DR.setdefault(uid, {"final": None, "next": None})["final"] = fr
-            print("Deadline result carried to this email (was absent on result day):", uid)
+            print("Deadline result carried to a later email (person was absent on result day)")
         if fr and present:
             new_state.pop("deadline_carry", None)
             status, lab, note = deadline_warning(cfg, uid, day, new_state, status, lab, note, fr)
@@ -326,11 +326,11 @@ def run_staff(args, cfg, z):
     for uid, r in results.items():
         u, f = r["user"], r["f"]
         if not r["present"]:
-            print("Absent on report day – no email:", uid)
+            print("Absent on report day – no email")
             hist.append({"day": day, "user": u["full_name"], "result": "absent – no email"})
             if uid in carry_absent and not args.dry and not getattr(args, "copy", False) and not cfg["test_mode"]:
                 strike.setdefault(uid, dict(r["state"]))["deadline_carry"] = carry_absent[uid]; changed = True
-                print("Deadline result kept for this person's next email:", uid)
+                print("Deadline result kept for an absent person's next email")
             continue
         t = texts[uid]
         lvl = r["state"]["level"]
@@ -395,7 +395,7 @@ def run_staff(args, cfg, z):
             html = EE.staff_email(d)
         if len(minify(html)) > 56000 and d.get("trend"):
             d.pop("trend"); html = EE.staff_email(d); print("Large email – 6-day chart left out:", uid)
-        print(f"Email size {len(minify(html)) // 1024} KB:", uid)
+        print(f"Email size {len(minify(html)) // 1024} KB")
         prefix = f'⚠️ {r["label"]} – ' if r["status"].startswith("w") else ""
         if fr and fr["cat"] == "achieved" and not prefix:
             prefix = "🏆 Target achieved – "
@@ -424,10 +424,9 @@ def deadline_results(z, cfg, office, day, users, cg=None):
         print("::warning::Deadline results skipped (query failed):", str(e)[:200]); return {}
     for uid, g in (cg or {}).items():
         g["deadline"] = (DR.get(uid) or {}).get("next")
-    for uid, v in DR.items():
-        if v.get("final"):
-            fr = v["final"]
-            print(f'Deadline {fr["end"]}: {uid} {fr["done"]}/{fr["target"]} {fr["cat"]} (waiting confirmation {len(fr["requests"])})')
+    fin = [v["final"] for v in DR.values() if v.get("final")]
+    if fin:   # public Actions log: totals only, never per person (AGENTS.md rule 6)
+        print("Deadline result: " + ", ".join(f'{c} {sum(1 for f in fin if f["cat"] == c)}' for c in ("achieved", "pending", "missed")))
     return DR
 
 def deadline_warning(cfg, uid, day, state, status, lab, note, fr):

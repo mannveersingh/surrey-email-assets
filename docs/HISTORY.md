@@ -68,7 +68,7 @@ any AI can understand.
   anything. Fix: **Supabase pg_cron → GitHub `workflow_dispatch`** at the exact minute (`supabase/email_triggers.sql`,
   14 jobs `email-*`, token `github_dispatch_token` in `app_secrets`, **expires 10 Dec 2027 – renew it**).
   Mannveer generated the token himself (AI does not type tokens).
-- Accuracy fixes (commit 54ef96b): Indresh warning pause (`warning_pause`), no double warning level for the same day
+- Accuracy fixes (commit 54ef96b): a warning pause for one person (`warning_pause`), no double warning level for the same day
   (`last_judged`), overdue = due before today, retained clients excluded, level 3+ → "[DRAFT – NOT SENT]" to Mannveer,
   boss "Warnings issued" counted from the Sent folder, 11 Dec boss list of who missed the 10 Dec target, email size guard.
 - Two staff members' warning levels in Supabase were corrected by hand to match the warnings they really got –
@@ -126,6 +126,32 @@ Claude runs also read targets from the dashboard. An AI here cannot reach Claude
   `surrey-email-engine-extra.py`) are byte-identical to `docs/RUNBOOK.md` and `worker/src/email_engine*.py`.
   They are untracked; he was told he can delete them (do not delete them yourself).
 
+### 11 Dec 2026 (early morning IST) – 10 Dec target result + 20 Dec target
+**Asked:** in today's emails to Ludhiana staff: congratulate everyone who reached the 10 Dec target (with an achievement
+graphic); if someone reaches it only with deals where **Initial Payment Request** is ticked but payment not confirmed, a
+little congratulation + "ask the accounts department and the branch manager to confirm the payment"; if not reached even
+then: strict tone, written justification, go to the branch manager and explain, **warning (+1 on any existing level)**, why
+they did not reach it, complete it as soon as possible. Branch manager email: who achieved, whose payment confirmation is
+pending, who missed (call them into the office, listen, resolve) and how to reach the goals. Announce the new **20 Dec**
+target (set in the dashboard). Boss email: branch managers who are not doing well – problem and solution. Use this
+automatically for every future deadline. Emails must look professional, have graphics, be responsive and accurate.
+Main goal: **retainment targets**.
+
+**Done (runbook 12.8, `worker/src/deadline.py`, commits 7ad2225 … 1d19e30):**
+- Zoho field found: Deals `Initial_Payment_Request` (boolean). Accounts use `Initial_Payment_Confirmation` + `Reason_of_loss`.
+- Result per person: 🏆 achieved / ⏳ payment confirmation pending / ⚠️ not achieved, with HTML graphics (trophy medal,
+  hourglass, warning medal, progress bars, "why" tiles) and a 🚀 NEW TARGET block with a day-by-day track.
+- Missed target = +1 warning level, once per deadline (`deadline_warned` in strike_log; switch `rules.deadline_miss_warning`).
+  Level 3+ is still only a draft to Mannveer (hard rule). Warning pauses (settings `warning_pause`) respected. Absent on result day → result and
+  warning carried to the person's next email.
+- Branch manager: result scoreboard, payments to confirm, "call each into your office" with meeting steps, focus guide.
+  Boss: result per branch + "branch managers behind target – problem and solution" (daily when a branch is behind pace).
+- Sunday deadlines (20 Dec 2026) show their result in the Monday email.
+- Live check 11 Dec (report day 10 Dec): every count matched Zoho checked by hand (who achieved / missed is in the emails and
+  Supabase, not here – public repo). One person reached level 3 in one day (existing warning + serious miss + missed target),
+  so that email went to Mannveer as a draft only. Public Actions logs print totals only, never per-person results.
+- [COPY] versions of the 11 Dec India emails were sent to Mannveer before 9:30 IST (so the 9:35 copy run skips them).
+
 ---
 
 ## Open items / reminders
@@ -133,6 +159,8 @@ Claude runs also read targets from the dashboard. An AI here cannot reach Claude
 | When | What |
 |---|---|
 | Mon 14 Dec 2026 | Claude-off mode switches back by itself. If his limit is used up again, rerun parts A + C of `supabase/claude_off_mode.sql` with the new reset date. |
-| Before 14 Dec 2026 | Mannveer uploads the new runbook to the Claude.ai project (see above). |
+| Before 14 Dec 2026 | Mannveer uploads the new runbook **and both engine files** (`surrey-daily-email-runbook.md`, `surrey-email-engine.py`, `surrey-email-engine-extra.py` in the repo root = copies of docs/RUNBOOK.md and worker/src/email_engine*.py) to the Claude.ai project, so Claude runs follow 12.8 for the 20 Dec result. |
+| 11 Dec 2026 | One level-3 draft from the 10 Dec result is waiting for Mannveer's approval (not sent to the employee). |
+| Mon 21 Dec 2026 | First automatic result day for the 20 Dec target (Sunday deadline → Monday email). |
 | Every session | Check Claude.ai runs still write `last_judged` / levels to `worker_state.strike_log.json`. |
 | Before 10 Dec 2027 | Renew the GitHub token `github_dispatch_token` in Supabase `app_secrets`, or the on-time starts stop (401 in `email_trigger_status`). |
