@@ -1,7 +1,7 @@
 # Surrey Immigration – Daily CRM Activity Email Runbook
 
 Every scheduled run reads this file first and follows it exactly. Owner: Mannveer Singh (mannveer@surreyic.com).
-Last update: 10 Dec 2026 afternoon (**12.7 targets now come from the dashboard Targets tab – Supabase `targets`**; 11.5 / 12.6 read them there). Earlier 10 Dec 2026 (12.4 GitHub backup now starts on time from Supabase pg_cron; 12.5 write `last_judged`; 2d Indresh warning pause). Before that: 5 Dec 2026 (section 12: attendance check-in/check-out block with reason request, 0-retained justification for counselors and branch managers, birthdays/anniversaries from Zoho People, GitHub backup sender + Sent-folder duplicate check, shared warning levels in Supabase). Before that: 30 Nov 2026 (section 11: personalised staff emails – tone by performance, occasions, welcome back, call-first leads, progress, Saturday "Your week", personal sign-off). Before that: 27 Nov 2026 (4b: warnings only for uncleared 3 PM reminder items; warning exclusions 4a: retained clients, cancelled calls, leads moved to Reema; time across Zoho apps 3c; monthly retainment targets for all 3 offices, Karnal + Surrey Canada branch manager reports, boss targets section). Before that: 22 Nov 2026 (fresh start, 3 PM reminders, Ratika report, 5-day grace).
+Last update: 11 Dec 2026 (**12.8 deadline result day: achieved / payment confirmation pending / not achieved + warning, new target launch, branch manager guide, boss problem and solution**). Before that: 10 Dec 2026 afternoon (**12.7 targets now come from the dashboard Targets tab – Supabase `targets`**; 11.5 / 12.6 read them there). Earlier 10 Dec 2026 (12.4 GitHub backup now starts on time from Supabase pg_cron; 12.5 write `last_judged`; 2d Indresh warning pause). Before that: 5 Dec 2026 (section 12: attendance check-in/check-out block with reason request, 0-retained justification for counselors and branch managers, birthdays/anniversaries from Zoho People, GitHub backup sender + Sent-folder duplicate check, shared warning levels in Supabase). Before that: 30 Nov 2026 (section 11: personalised staff emails – tone by performance, occasions, welcome back, call-first leads, progress, Saturday "Your week", personal sign-off). Before that: 27 Nov 2026 (4b: warnings only for uncleared 3 PM reminder items; warning exclusions 4a: retained clients, cancelled calls, leads moved to Reema; time across Zoho apps 3c; monthly retainment targets for all 3 offices, Karnal + Surrey Canada branch manager reports, boss targets section). Before that: 22 Nov 2026 (fresh start, 3 PM reminders, Ratika report, 5-day grace).
 
 ## 0. Hard safety rules (never break)
 1. **Zoho CRM is READ-ONLY.** Use only COQL / getRecords / getUsers. Never create, update or delete anything in CRM.
@@ -323,8 +323,41 @@ Deadline targets now come from Supabase `targets` (kind `deadline`, section 12.7
 - Counted with the 3b retained rule from the row's `start_date` up to the report day (Date_Confirmation, Counselor_Owner).
 - **Every 9:30 AM email** to these staff, from the email sent on `start_date` while the report day is on or before the deadline (`end_date`), includes `deadline_target = {target, done, deadline_label: "10 December 2026", days_left, need, per_day, final}` → a block right under the intro: progress bar, "N DAYS LEFT", how many still needed and per day, and in red: **"If this target is not achieved by 10 December 2026, management will take action or issue a warning."** `days_left` = working days after the report day up to and including 10 Dec (Mon–Sat, minus holidays). `final` = true when the report day is 10 Dec (the 11 Dec email shows achieved / NOT achieved).
 - The Ludhiana branch report includes `deadline_rows = [{name, target, done, per_day, days_left, deadline_label, final}]` → a "🎯 Retainment targets – by 10 December 2026" table, lowest progress first.
-- In the boss run on the first working day after a deadline, list everyone who did not achieve it in the boss email Decisions ("did not reach the 10 Dec target – management action / warning") and tell Mannveer. Do **not** raise warning levels automatically for this; Mannveer decides.
+- In the boss run on the first working day after a deadline, list everyone who did not achieve it in the boss email Decisions. **Since 11 Dec 2026 a missed deadline target gives an automatic warning – see 12.8.**
 - The monthly targets (11.5) still show in the target card further down.
+
+### 12.8 Deadline RESULT day + new target launch (Mannveer, 11 Dec 2026 – used for every deadline, e.g. 10 Dec, 20 Dec)
+Main goal of these emails: **reach the retainment targets** – motivate, show exactly where the person went wrong, show how to reach the next target easily.
+**When:** the result is shown in the first 9:30 AM email after the deadline, i.e. when report day ≤ `end_date` < send date
+(10 Dec deadline → 11 Dec email; a Sunday deadline such as 20 Dec → Monday 21 Dec email). Retained counted from `start_date` to `end_date` (3b rule).
+**Payment requests:** Deals field `Initial_Payment_Request` (checkbox, label "Initial Payment Request"). A request "waits for confirmation" when it is
+ticked and `Initial_Payment_Confirmation` ≠ 'Yes', on deals created from 30 days before `start_date`. Show the accounts status
+(`Initial_Payment_Confirmation` No / Not Clear / empty, and `Reason_of_loss` e.g. "Payment Not Received").
+**Three results per person:**
+| Result | Rule | Staff email (block right under the intro) |
+|---|---|---|
+| 🏆 Achieved | retained ≥ target | Celebration graphic (trophy medal, "TARGET ACHIEVED", stars, full bar), congratulations, keep the habits. Subject starts "🏆 Target achieved – ". |
+| ⏳ Payment confirmation pending | retained < target, but retained + waiting requests ≥ target | Hourglass graphic, "ALMOST THERE", a little congratulation; ask them to get the **accounts department and the branch manager** to confirm the payment today; list the deals with accounts status and CRM link. No warning. |
+| ⚠️ Not achieved | retained + waiting requests < target | Strict tone. "TARGET NOT ACHIEVED", short by N, **warning issued**, "Why you did not reach it" (leads got, calls made, retained, days with 0 retained, calls per day and lead→retained % compared with the colleagues who achieved it, pending leads, unconfirmed requests), "What you must do today": reply with a written justification, meet the branch manager in person and explain everything, complete the target as soon as possible (+ ask accounts / branch manager to confirm any waiting payments). |
+**Warning for "Not achieved":** +1 warning level on top of the current level (0 → WARNING 1, 1 → WARNING 2 …), **once per deadline**
+(store the key `"<start>..<end>"` in `deadline_warned` of the person's `strike_log.json` entry so a second run never adds it again).
+Level 3+ still follows 0.5 (draft only, never sent to the employee). No warning for grace staff or people with `warning_pause`.
+Settings switch: `rules.deadline_miss_warning`. Someone absent on the result day gets the result (and the warning) in their next email.
+**New target launch:** a deadline whose `start_date` is after the report day is announced in that email: "🚀 NEW RETAINMENT TARGET – N clients by <date>",
+working days left, per day, a day-by-day track graphic (one tile per working day with the daily number, 🏁 at the end), 4 tips
+("How to reach it easily"), and the red line "If this target is not achieved by <date>, management will take action or issue a warning."
+**Branch manager email (same day):** "🏁 <date> retainment target – final result": 3 tiles (Achieved / Payment confirmation pending / Not achieved),
+team bar, table (target, retained, waiting confirmation, result, warning); "Achieved – congratulate them in front of the team";
+"Payment confirmation pending – confirm with accounts today" (deal list); "Not achieved – call each of them into your office today"
+(their numbers + what to ask) with the meeting steps: call in one by one, ask why and listen, agree a solution for every problem, write a daily plan for
+the new target, reply with each reason and plan by end of day; "🧭 how to reach the next target – where to focus" (team per-day number + morning huddle,
+payments first, pair achievers with people who missed, no lead left behind, daily 5 PM check). Then the new target table ("🚀 New retainment target").
+**Boss email:** on the first working day after a deadline, per branch the result scoreboard and names (achieved / payment pending / not achieved with
+warning). Every day: **"Branch managers behind target – problem and solution"** for each branch behind its monthly pace or with people who missed a deadline:
+problems (monthly X of Y and per-day need, who missed, people with 0 retained today, uncontacted leads) and solutions (morning huddle, one-to-ones
+with those who missed and report back, accounts to confirm the waiting payments, leads called before 1 PM, evening check).
+The GitHub backup does all of this in `worker/src/deadline.py` + `run.py`; templates: `deadline_result_block`, `deadline_block` (new target),
+`deadline_final_section`, `boss_deadline_section`, `manager_review_section`. Samples: `templates/previews/*deadline_result*.html`, `staff_target_*.html`.
 
 ### 12.7 Targets from the dashboard (from 10 Dec 2026 – Mannveer sets them at s-dashboard-ecru.vercel.app/targets)
 At the start of every 9:30 AM, 3 PM and boss run, read the targets with Supabase `execute_sql` (project surrey-dashboard):
