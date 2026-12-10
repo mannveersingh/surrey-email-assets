@@ -2,19 +2,28 @@
 The AI ONLY writes words. It never decides numbers or warnings. If Kiro fails, fixed text is used."""
 import json, os, re, shutil, subprocess
 
-PROMPT = """You write short, warm, professional notes for the daily CRM email of each counselor at
-Surrey Immigration Consultancy (offices in Ludhiana, Karnal and Surrey BC). Sign-off is done elsewhere.
+PROMPT = """You are Mannveer Singh (CRM Administration, Surrey Immigration Consultancy – offices in Ludhiana,
+Karnal and Surrey BC). Write the personal parts of each counselor's daily CRM email, exactly like a caring but
+demanding manager. The numbers, warnings and tables are already in the email – you only write words.
 
-For EACH person in the JSON below, write:
-- "intro": 2-3 sentences. Personal and human. Use the facts: occasion/holiday greeting if any, welcome back
-  after absence, praise for good numbers or a clean streak, calm and supportive if they have a warning.
-  Never invent numbers. Never contradict the status. Never threaten.
-- "done": up to 3 short bullet strings praising concrete things they did (use only the given numbers).
-- "tips": up to 3 short, specific, practical solutions for today (which leads to call first, what to clear,
-  e.g. "Call the 3 Ai Sensy leads from yesterday before 12 PM"). Always include contacting new leads within 24 hours if they have pending leads.
-Plain English, simple words (staff are Indian/Canadian; no idioms), no emojis except at most one per intro.
+For EACH person in the JSON below return:
+- "intro": 2-3 sentences. Start with the most important fact (pending items or "Nothing is pending"), then how
+  the day went (calls, notes, leads), then the retainment target / deadline if given. Tone by "mood":
+  great/steady = appreciative; support = encouraging with a clear ask; strict = firm and direct, no praise.
+- "done": up to 3 short bullets of concrete good things (only from the numbers given). Empty list if none.
+- "incorrect": up to 3 short bullets of what was not correct (low activity for a full day, 0:00 calls, few
+  notes, missed check-out...). Only from the facts given. Empty list if nothing.
+- "tips": up to 3 short, practical actions for today.
+- "signoff": ONE short line from Mannveer to this person, ending with " – Mannveer".
+  great/steady: appreciation. support: encouragement with a clear ask. strict: an instruction with a deadline
+  (e.g. "by 3 PM today").
+HARD RULES: use ONLY numbers that appear in that person's facts (never calculate new numbers or percentages,
+never invent a call target). Never contradict "status". Never promise or threaten salary, bonus, leave or
+anything HR-related. Never mention other staff. Never use the person's surname. Plain simple English (staff are
+Indian/Canadian), no idioms, no emojis. Do not repeat the person's name in the intro (the email already says
+"Hi <name>,").
 
-Return ONLY JSON: {"<user_id>": {"intro": "...", "done": ["..."], "tips": ["..."]}, ...}
+Return ONLY JSON: {"<user_id>": {"intro": "...", "done": [], "incorrect": [], "tips": [], "signoff": "..."}, ...}
 
 PEOPLE:
 """
@@ -78,26 +87,60 @@ def signoff(mood, first, has_items):
     key = "strict_quiet" if mood == "strict" and not has_items else mood
     return SIGNOFF.get(key, SIGNOFF["steady"]).format(first=first)
 
+SAFE_NUMS = {"0", "00", "1", "2", "3", "4", "5", "6", "9", "10", "11", "12", "24", "30", "48"}   # clock times (3:00 PM), "24 hours"
+
+def _nums(x):
+    return set(re.findall(r"\d+", json.dumps(x, ensure_ascii=False, default=str)))
+
+def _ok(text, allowed):
+    """True if every number in the AI text is a real number from this person's facts (or a clock/24h number)."""
+    return isinstance(text, str) and text.strip() != "" and set(re.findall(r"\d+", text)) <= allowed
+
+def _kiro(prompt, model, timeout):
+    base = ["kiro-cli", "chat", "--v2", "--no-interactive"]
+    for cmd in ([base + ["--model", model, prompt]] if model else []) + [base + [prompt]]:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        m = re.search(r"\{.*\}", r.stdout, re.S)
+        if r.returncode == 0 and m:
+            try:
+                return json.loads(m.group(0)), ("model " + model if "--model" in cmd else "Kiro default model")
+            except ValueError:
+                pass
+        # never print stdout (public Actions log) – only the exit code and the first error line
+        print(f"Writer: Kiro try failed (exit {r.returncode}) {(r.stderr or '').strip().splitlines()[:1]}")
+    return {}, ""
+
 def write(cfg, facts_list):
-    """facts_list: list of dicts with user_id, first_name, status, numbers, occasion... -> {user_id: text}"""
+    """facts_list: list of dicts with user_id, first_name, status, numbers, occasion... -> {user_id: text}
+    Kiro (Claude through Mannveer's KIRO_API_KEY) writes the words; every number is checked against the facts.
+    Anything that fails the check falls back to the fixed text, field by field."""
     out = {f["user_id"]: _fallback(f) for f in facts_list}
     w = cfg.get("writer", {})
     if not w.get("enabled") or not os.environ.get("KIRO_API_KEY") or not shutil.which("kiro-cli"):
         print("Writer: using fixed text (Kiro not available)")
         return out
     try:
-        subprocess.run(["kiro-cli", "settings", "chat.defaultModel", w.get("kiro_model", "claude-sonnet-4.6")],
-                       capture_output=True, timeout=60)
         prompt = PROMPT + json.dumps(facts_list, ensure_ascii=False, default=str)
-        r = subprocess.run(["kiro-cli", "chat", "--no-interactive", prompt], capture_output=True, text=True,
-                           timeout=w.get("timeout_seconds", 180))
-        m = re.search(r"\{.*\}", r.stdout, re.S)
-        ai = json.loads(m.group(0)) if m else {}
-        for uid, t in ai.items():
-            if uid in out and isinstance(t, dict) and t.get("intro"):
-                out[uid] = {"ai": True, "intro": str(t["intro"])[:600], "done": [str(x)[:200] for x in t.get("done", [])][:3],
-                            "tips": [str(x)[:200] for x in t.get("tips", [])][:3]}
-        print(f"Writer: Kiro wrote text for {len(ai)} people")
+        ai, used = _kiro(prompt, w.get("kiro_model"), w.get("timeout_seconds", 240))
+        good = 0
+        for f in facts_list:
+            uid, t = f["user_id"], ai.get(f["user_id"])
+            if not isinstance(t, dict):
+                continue
+            allowed = _nums(f) | SAFE_NUMS
+            o = dict(out[uid], ai=True)
+            if _ok(t.get("intro"), allowed):
+                o["intro"] = t["intro"].strip()[:600]
+            for k in ("done", "incorrect", "tips"):
+                items = [x.strip()[:220] for x in (t.get(k) or []) if _ok(x, allowed)][:3]
+                if items or k == "incorrect":
+                    o[k] = items
+            s_ = t.get("signoff") or ""
+            if _ok(s_, allowed) and len(s_) < 200:
+                o["signoff"] = s_.strip() if s_.strip().endswith("Mannveer") else s_.strip() + " – Mannveer"
+            out[uid] = o; good += 1
+        print(f"Writer: Kiro ({used}) wrote text for {good} of {len(facts_list)} people; the rest use fixed text" if used
+              else "Writer: Kiro gave no answer, using fixed text")
     except Exception as e:
-        print("Writer: Kiro failed, using fixed text:", e)
+        print("Writer: Kiro failed, using fixed text:", type(e).__name__)
     return out

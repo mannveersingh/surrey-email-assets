@@ -180,6 +180,9 @@ Retained numbers can rise after a report runs: staff often mark “payment Yes�
 
 GitHub repo secret `SUPABASE_SERVICE_ROLE_KEY` (Supabase secret key) · optional `ZOHO_CLIENT_ID`, `ZOHO_CLIENT_SECRET`,
 `ZOHO_REFRESH_TOKEN` · repo variable `TEST_MODE` (missing/1 = backup sends only to Mannveer, 0 = live).
+Optional secret `KIRO_API_KEY` (Kiro → account settings → API key): when set, both workflows install Kiro CLI and it
+writes the personal intro / done / not-correct / tips / sign-off in Mannveer's voice (`worker/src/writer.py`). Every
+number it writes is checked against that person's facts; anything else, or no key, = the fixed text.
 Supabase `app_secrets`: zoho_client_id, zoho_client_secret, zoho_refresh_token, zoho_access_token, sync_key,
 github_dispatch_token (on-time trigger, section 3b).
 Zoho Self Client (api-console.zoho.in) scopes: ZohoCRM.coql.READ, ZohoCRM.modules.READ, ZohoCRM.users.READ,

@@ -52,11 +52,18 @@ jobs:
       ZOHO_CLIENT_SECRET: ${{ secrets.ZOHO_CLIENT_SECRET }}
       ZOHO_REFRESH_TOKEN: ${{ secrets.ZOHO_REFRESH_TOKEN }}
       TEST_MODE: ${{ vars.TEST_MODE || '1' }}   # 1 = every email goes only to mannveer@surreyic.com
+      KIRO_API_KEY: ${{ secrets.KIRO_API_KEY }}   # optional: Kiro writes the personal text (worker/src/writer.py)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - run: pip install -r requirements.txt
+      - name: Install Kiro (AI writer for the personal text; skipped when the KIRO_API_KEY secret is not set)
+        if: env.KIRO_API_KEY != ''
+        continue-on-error: true      # if Kiro cannot install, the emails still go out with the fixed text
+        run: |
+          curl -fsSL https://cli.kiro.dev/install | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Pick the job
         id: pick
         env:

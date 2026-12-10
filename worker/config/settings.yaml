@@ -101,8 +101,8 @@ rules:
   reminder_hour: 15
 
 writer:
-  enabled: false            # backup uses fixed text (no AI key needed). true = Kiro writes personal text
-  kiro_model: claude-sonnet-4.6
+  enabled: true             # Kiro writes the personal text when the KIRO_API_KEY secret is set; without it = fixed text
+  kiro_model: claude-sonnet-4.6   # if Kiro rejects this id, writer.py retries with Kiro's default model
   timeout_seconds: 180
 
 occasions:                  # date: greeting (add more any time)
