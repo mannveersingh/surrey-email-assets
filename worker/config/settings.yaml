@@ -37,7 +37,10 @@ branch_managers:
   ludhiana:      {first: Ratika,    to: ratika@surreyic.ca, target: 300}
   karnal:        {first: Amanpreet, to: aman@surreyic.com,  target: 50}
   surrey_canada: {first: Jasmine,   to: jasmine@surreyic.ca, target: 200}
-# Personal monthly retainment targets (set by Mannveer 5 Dec 2026). Anyone not listed gets:
+# TARGETS ARE SET IN THE DASHBOARD → Targets tab (Supabase `targets` + `branches.monthly_target`, worker/src/targets.py).
+# The target numbers below (personal_targets, deadline_target, branch_managers.*.target) are ONLY a fallback for when
+# Supabase cannot be reached. Do not edit them for real changes.
+# Personal monthly retainment targets (fallback). Anyone not listed gets:
 # (branch target − targets listed for that branch) ÷ number of other counselors in the branch, rounded up.
 personal_targets:
   "1126240000001269033": 45   # Alisha Garg

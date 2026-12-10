@@ -17,7 +17,7 @@ import yaml
 sys.path.insert(0, os.path.dirname(__file__))
 import email_engine as EE, email_engine_extra as EX
 from zoho import Zoho
-import data as D, rules as R, state as S, writer as W
+import data as D, rules as R, state as S, writer as W, targets as T
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "out")
 
@@ -207,10 +207,8 @@ def charts_and_goals(z, cfg, office, day, users):
     hol = set(o.get("holidays", []))
     days_left = sum(1 for i in range(1, (last - dd).days + 1)
                     if (dd + timedelta(i)).weekday() != 6 and (dd + timedelta(i)).isoformat() not in hol)
-    dt_cfg = cfg.get("deadline_target") or {}
-    dt_start = datetime.strptime(dt_cfg["start"], "%Y-%m-%d").date() if dt_cfg.get("start") else first
-    dt_end = datetime.strptime(dt_cfg["deadline"], "%Y-%m-%d").date() if dt_cfg.get("deadline") else None
-    lo = min(days[0], first, dt_start)
+    dl = {u["id"]: T.deadline_for(cfg, u["id"], day) for u in users}   # deadline targets (dashboard Targets tab)
+    lo = min([days[0], first] + [min(dd, datetime.strptime(r["start"], "%Y-%m-%d").date()) for r in dl.values() if r])
     deals = z.coql(f"select Counselor_Owner, Date_Confirmation from Deals where (Date_Confirmation between '{lo}' and '{day}' and Initial_Payment_Confirmation = 'Yes')")
     a = D.iso(datetime.combine(days[0], dtime(0), tz)); b = D.iso(datetime.combine(days[-1], dtime(23, 59, 59), tz))
     conv = D.converted_leads(z, a, b)
@@ -230,14 +228,16 @@ def charts_and_goals(z, cfg, office, day, users):
         mtd = sum(1 for x in mine if x["Date_Confirmation"] >= first.isoformat())
         goal = personal_goal(cfg, u, users)
         need = max(0, goal - mtd)
-        dtg = {str(k): v for k, v in (dt_cfg.get("targets") or {}).items()}.get(u["id"])
+        r_ = dl.get(u["id"])
         deadline = None
-        if dtg and dt_end and dd <= dt_end:
+        if r_:
+            dtg, dt_start = r_["target"], datetime.strptime(r_["start"], "%Y-%m-%d").date()
+            dt_end = datetime.strptime(r_["end"], "%Y-%m-%d").date()
             done = sum(1 for x in mine if dt_start.isoformat() <= x["Date_Confirmation"] <= dd.isoformat())
             left = sum(1 for i in range(1, (dt_end - dd).days + 1)
                        if (dd + timedelta(i)).weekday() != 6 and (dd + timedelta(i)).isoformat() not in hol)
             need_d = max(0, dtg - done)
-            deadline = {"target": dtg, "done": done, "deadline_label": f"{dt_end.day} December {dt_end.year}" if dt_end.month == 12 else dt_end.strftime("%d %B %Y"),
+            deadline = {"target": dtg, "done": done, "deadline_label": f"{dt_end.day} {dt_end.strftime('%B')} {dt_end.year}",
                         "days_left": left, "need": need_d, "per_day": math.ceil(need_d / left) if left and need_d else need_d,
                         "final": dd >= dt_end}
         out[u["id"]] = {"deadline": deadline, "trend": trend, "mtd": mtd, "goal": goal, "target": cfg["branch_managers"][u["branch"]]["target"],
@@ -259,6 +259,7 @@ def run_staff(args, cfg, z):
         print("Holiday / Sunday – nothing sent"); return
     o = cfg["offices"][office]; tz = o["tz"]
     day = args.day or D.report_day(cfg, office)
+    T.use_day(cfg, day)
     users = D.staff(z, cfg, office)
     att = D.attendance(z, cfg, day, users)
     attd = D.attendance_detail(z, cfg, day, users)
@@ -499,6 +500,7 @@ def run_preview(args, cfg, z):
         print("Holiday – no preview"); return
     o = cfg["offices"][office]
     day = args.day or D.report_day(cfg, office)
+    T.use_day(cfg, day)
     users = D.staff(z, cfg, office)
     att = D.attendance(z, cfg, day, users)
     facts = D.collect(z, cfg, office, day, users)
@@ -524,25 +526,28 @@ def run_preview(args, cfg, z):
 
 # ------------------------------------------------------------------ 6 PM PT BOSS REPORT
 def deadline_decisions(cfg, dd, deals, rows_by_office):
-    """Runbook 12.6: in the boss report on the first working day AFTER the deadline, list who missed it."""
-    dt = cfg.get("deadline_target") or {}
-    if not dt.get("deadline"):
-        return []
-    end = datetime.strptime(dt["deadline"], "%Y-%m-%d").date()
-    nxt = end + timedelta(days=1)
-    while nxt.weekday() == 6:
-        nxt += timedelta(days=1)
-    if dd != nxt:
-        return []
+    """Runbook 12.6: in the boss report on the first working day AFTER a deadline, list who missed it.
+    Deadlines come from the dashboard Targets tab (targets.kind = 'deadline')."""
     names = {r["id"]: r["name"] for rows in rows_by_office.values() for r in rows}
-    miss = []
-    for uid, tg in (dt.get("targets") or {}).items():
-        done = sum(1 for x in deals if (x.get("Counselor_Owner") or {}).get("id") == str(uid) and dt["start"] <= x["Date_Confirmation"] <= dt["deadline"])
-        if done < tg:
-            miss.append(f"{names.get(str(uid), uid)} {done}/{tg}")
-    if not miss:
-        return [f"Everyone reached the {end.day} Dec retainment target."]
-    return [f"Did not reach the {end.day} Dec retainment target – management action / warning (Mannveer decides): " + ", ".join(miss) + "."]
+    groups = {}
+    for r in T.deadlines(cfg):
+        end = datetime.strptime(r["end"], "%Y-%m-%d").date()
+        nxt = end + timedelta(days=1)
+        while nxt.weekday() == 6:
+            nxt += timedelta(days=1)
+        if dd == nxt:
+            groups.setdefault((r["start"], r["end"]), []).append(r)
+    out = []
+    for (start, end_s), rows in sorted(groups.items()):
+        end = datetime.strptime(end_s, "%Y-%m-%d").date(); lab = f"{end.day} {end.strftime('%b')}"
+        miss = []
+        for r in rows:
+            done = sum(1 for x in deals if (x.get("Counselor_Owner") or {}).get("id") == r["staff_id"] and start <= x["Date_Confirmation"] <= end_s)
+            if done < r["target"]:
+                miss.append(f"{names.get(r['staff_id'], r['staff_id'])} {done}/{r['target']}")
+        out.append(f"Everyone reached the {lab} retainment target." if not miss else
+                   f"Did not reach the {lab} retainment target – management action / warning (Mannveer decides): " + ", ".join(miss) + ".")
+    return out
 
 def run_boss(args, cfg, z):
     """Same-day report for Boota Sir and Gurjot Sir (sent ~6 PM PT = next morning IST)."""
@@ -551,11 +556,11 @@ def run_boss(args, cfg, z):
     if now.weekday() == 6 and not args.day:
         print("Sunday – no boss report"); return
     day = args.day or now.date().isoformat()
+    T.use_day(cfg, day)
     dd = datetime.strptime(day, "%Y-%m-%d").date()
     first = dd.replace(day=1)
     strike = S.load("strike_log.json", {})
-    dts = (cfg.get("deadline_target") or {}).get("start")
-    lo = min(first.isoformat(), dts) if dts else first.isoformat()
+    lo = T.earliest_start(cfg, day, first.isoformat())
     deals_all = z.coql(f"select Counselor_Owner, Date_Confirmation from Deals where (Date_Confirmation between '{lo}' and '{day}' and Initial_Payment_Confirmation = 'Yes')")
     deals = [x for x in deals_all if x["Date_Confirmation"] >= first.isoformat()]     # this month only (targets)
     out, targets, offices = {}, [], []
@@ -626,6 +631,7 @@ if __name__ == "__main__":
     ap.add_argument("--window", help="only run if local hour is in this range, e.g. 9-10 (for DST-safe cron)")
     args = ap.parse_args()
     cfg = cfg_load()
+    T.load(cfg)
     if args.window:
         lo, hi = map(int, args.window.split("-"))
         office = "canada" if args.mode == "boss" else args.office

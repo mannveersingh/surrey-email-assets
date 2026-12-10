@@ -1,7 +1,7 @@
 # Surrey Immigration – Daily CRM Activity Email Runbook
 
 Every scheduled run reads this file first and follows it exactly. Owner: Mannveer Singh (mannveer@surreyic.com).
-Last update: 10 Dec 2026 (12.4 GitHub backup now starts on time from Supabase pg_cron; 12.5 write `last_judged`; 2d Indresh warning pause). Before that: 5 Dec 2026 (section 12: attendance check-in/check-out block with reason request, 0-retained justification for counselors and branch managers, birthdays/anniversaries from Zoho People, GitHub backup sender + Sent-folder duplicate check, shared warning levels in Supabase). Before that: 30 Nov 2026 (section 11: personalised staff emails – tone by performance, occasions, welcome back, call-first leads, progress, Saturday "Your week", personal sign-off). Before that: 27 Nov 2026 (4b: warnings only for uncleared 3 PM reminder items; warning exclusions 4a: retained clients, cancelled calls, leads moved to Reema; time across Zoho apps 3c; monthly retainment targets for all 3 offices, Karnal + Surrey Canada branch manager reports, boss targets section). Before that: 22 Nov 2026 (fresh start, 3 PM reminders, Ratika report, 5-day grace).
+Last update: 10 Dec 2026 afternoon (**12.7 targets now come from the dashboard Targets tab – Supabase `targets`**; 11.5 / 12.6 read them there). Earlier 10 Dec 2026 (12.4 GitHub backup now starts on time from Supabase pg_cron; 12.5 write `last_judged`; 2d Indresh warning pause). Before that: 5 Dec 2026 (section 12: attendance check-in/check-out block with reason request, 0-retained justification for counselors and branch managers, birthdays/anniversaries from Zoho People, GitHub backup sender + Sent-folder duplicate check, shared warning levels in Supabase). Before that: 30 Nov 2026 (section 11: personalised staff emails – tone by performance, occasions, welcome back, call-first leads, progress, Saturday "Your week", personal sign-off). Before that: 27 Nov 2026 (4b: warnings only for uncleared 3 PM reminder items; warning exclusions 4a: retained clients, cancelled calls, leads moved to Reema; time across Zoho apps 3c; monthly retainment targets for all 3 offices, Karnal + Surrey Canada branch manager reports, boss targets section). Before that: 22 Nov 2026 (fresh start, 3 PM reminders, Ratika report, 5-day grace).
 
 ## 0. Hard safety rules (never break)
 1. **Zoho CRM is READ-ONLY.** Use only COQL / getRecords / getUsers. Never create, update or delete anything in CRM.
@@ -260,7 +260,7 @@ The engine picks the mood automatically (`pick_mood`); set `mood` only to overri
 - `clean_streak` = consecutive present working days with no serious miss and no reminder item left uncleared (keep it in the strike log per person). Shown only when ≥ 2 and not strict.
 - `best_week` = true if this Mon–Sat week so far has their highest calls + notes of any week this month (not shown in strict emails).
 - `my_mtd` = their retained this month (3b rule, Counselor_Owner), `target` = branch target, `branch` = branch name. Engine shows "You have retained N this month = X% of the <branch> target".
-- `my_goal` = their **personal monthly retainment target** (set by Mannveer 5 Dec 2026):
+- `my_goal` = their **personal monthly retainment target** – read it from the dashboard (section 12.7), never from this table. Values on 10 Dec 2026 (example only):
   | Person | Target |
   |---|---|
   | Alisha Garg, Gurbakshish Singh, Simranjeet Kaur Thandi, Manisha Rajput | 45 each |
@@ -269,7 +269,7 @@ The engine picks the mood automatically (`pick_mood`); set `mood` only to overri
   | Payal Jain | 20 |
   | Indresh Kaur Gill, Nisha Kumari | 10 each |
   | Everyone else (Shivani, Karnal, Canada, new staff) | (branch target − the targets above in that branch) ÷ the other counselors in the branch, rounded up – e.g. Shivani 34, Karnal 25 each, Surrey Canada 100 each |
-  The same list is in the repo `worker/config/settings.yaml` → `personal_targets`. Also pass `need` (target − MTD), `days_left` (working days after the report day this month) and `per_day` (ceil(need ÷ days_left)). The engine shows the **target card** with a progress bar and a **"✍️ Note from Mannveer"**: how many more are needed, the per-day pace, and three actions (call every new lead within 1 hour, follow up every payment-pending client today, ask each interested client for a decision date). In strict emails it adds "I will check your progress against this number every day."
+  Source of truth: Supabase `targets` (kind `monthly`, section 12.7); people without a row get the branch remainder rule above. Also pass `need` (target − MTD), `days_left` (working days after the report day this month) and `per_day` (ceil(need ÷ days_left)). The engine shows the **target card** with a progress bar and a **"✍️ Note from Mannveer"**: how many more are needed, the per-day pace, and three actions (call every new lead within 1 hour, follow up every payment-pending client today, ask each interested client for a decision date). In strict emails it adds "I will check your progress against this number every day."
 - `note` (optional) = one extra line, e.g. "3 more retained puts you in the branch top 3."
 
 ### 11.6 Saturday "Your week" (`week`)
@@ -313,17 +313,29 @@ The engine picks the mood automatically (`pick_mood`); set `mood` only to overri
 - Warning level 3+: the backup never sends it to the employee; it sends the email ONLY to mannveer@surreyic.com with subject `[DRAFT – NOT SENT] …`.
 - The backup changes a person's warning level **only when it sent that person's email itself**. If Claude sent it, Claude's level stands.
 
-### 12.6 Deadline target – by 10 December 2026 (set by Mannveer 7 Dec 2026, Ludhiana)
+### 12.6 Deadline targets (dashboard Targets tab – first one: by 10 December 2026, set by Mannveer 7 Dec 2026, Ludhiana)
+Deadline targets now come from Supabase `targets` (kind `deadline`, section 12.7): each row = person, `start_date`, `end_date` (the deadline), `target`. The rules below apply to every deadline, with its own dates. The first one, for reference:
 | Person | Retained target by 10 Dec 2026 |
 |---|---|
 | Alisha Garg, Manisha Rajput, Gurbakshish Singh, Simranjeet Kaur Thandi, Shivani Battu | 17 each |
 | Palak Rajput, Simranjeet Kaur Gill | 7 each |
 | Indresh Kaur Gill, Payal Jain | 5 each |
-- Counted with the 3b retained rule from **1 Dec 2026** up to the report day (Date_Confirmation, Counselor_Owner). Same list in the repo `worker/config/settings.yaml` → `deadline_target`.
-- **Every 9:30 AM email** to these staff, while the report day is on or before 10 Dec 2026, includes `deadline_target = {target, done, deadline_label: "10 December 2026", days_left, need, per_day, final}` → a block right under the intro: progress bar, "N DAYS LEFT", how many still needed and per day, and in red: **"If this target is not achieved by 10 December 2026, management will take action or issue a warning."** `days_left` = working days after the report day up to and including 10 Dec (Mon–Sat, minus holidays). `final` = true when the report day is 10 Dec (the 11 Dec email shows achieved / NOT achieved).
+- Counted with the 3b retained rule from the row's `start_date` up to the report day (Date_Confirmation, Counselor_Owner).
+- **Every 9:30 AM email** to these staff, from the email sent on `start_date` while the report day is on or before the deadline (`end_date`), includes `deadline_target = {target, done, deadline_label: "10 December 2026", days_left, need, per_day, final}` → a block right under the intro: progress bar, "N DAYS LEFT", how many still needed and per day, and in red: **"If this target is not achieved by 10 December 2026, management will take action or issue a warning."** `days_left` = working days after the report day up to and including 10 Dec (Mon–Sat, minus holidays). `final` = true when the report day is 10 Dec (the 11 Dec email shows achieved / NOT achieved).
 - The Ludhiana branch report includes `deadline_rows = [{name, target, done, per_day, days_left, deadline_label, final}]` → a "🎯 Retainment targets – by 10 December 2026" table, lowest progress first.
-- In the 11 Dec run, list everyone who did not achieve the target in the boss email Decisions ("did not reach the 10 Dec target – management action / warning") and tell Mannveer. Do **not** raise warning levels automatically for this; Mannveer decides.
+- In the boss run on the first working day after a deadline, list everyone who did not achieve it in the boss email Decisions ("did not reach the 10 Dec target – management action / warning") and tell Mannveer. Do **not** raise warning levels automatically for this; Mannveer decides.
 - The monthly targets (11.5) still show in the target card further down.
+
+### 12.7 Targets from the dashboard (from 10 Dec 2026 – Mannveer sets them at s-dashboard-ecru.vercel.app/targets)
+At the start of every 9:30 AM, 3 PM and boss run, read the targets with Supabase `execute_sql` (project surrey-dashboard):
+```sql
+select kind, staff_id, start_date, end_date, target from targets;          -- personal monthly + deadline targets
+select code, monthly_target from branches;                                  -- ludhiana, karnal, surrey (= Surrey Canada)
+```
+- **Monthly** (`kind='monthly'`): for each person use the row with the newest `start_date` ≤ report day whose `end_date` is empty or ≥ report day → `my_goal` (11.5). No row → branch remainder rule (11.5). Branch target = `branches.monthly_target`.
+- **Deadline** (`kind='deadline'`): show `deadline_target` (12.6) when `start_date − 1 day` ≤ report day ≤ `end_date`; several → the earliest `end_date`. `deadline_label` = "<day> <Month> <year>" of `end_date`.
+- If Supabase cannot be read, use the values in 11.5 / 12.6 and tell Mannveer. Never invent a target. Never write to `targets` – only Mannveer changes it, in the dashboard.
+The GitHub backup does exactly this in `worker/src/targets.py`.
 
 ### 12.5 Shared warning levels (Supabase, private)
 - Supabase project `surrey-dashboard`, table `worker_state` (name → JSON): `strike_log.json` (`{user_id: {name, level, reminded, last_strike, clean_days}}`), `three_pm_log.json`, `sent_log.json`, `staff_dates.json`. Only the service-role key can read it; nothing private is stored in the public repo.

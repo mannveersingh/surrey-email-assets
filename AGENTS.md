@@ -49,9 +49,11 @@ where it lives, and the rules you must never break.
 | Backup sender | `.github/workflows/backup-emails.yml` + `worker/src/run.py` | Sends only emails missing from the Zoho Mail Sent folder |
 | On-time trigger | `supabase/email_triggers.sql` (Supabase pg_cron → GitHub API) | Starts both workflows at the exact minute (GitHub's own cron is hours late) |
 | Daily copy | `.github/workflows/copy-to-mannveer.yml` + `run.py --copy` | Sends every email only to Mannveer with “[COPY]” and a forward-to box |
-| Settings | `worker/config/settings.yaml` | Offices, roles, branches, targets, personal targets, CC, holidays, grace |
+| **Targets** | **Dashboard → Targets tab** (Supabase `targets` + `branches.monthly_target`), read by `worker/src/targets.py` | Personal monthly, deadline (with date) and branch targets – Mannveer edits them there, never in code |
+| Settings | `worker/config/settings.yaml` | Offices, roles, branches, CC, holidays, grace (targets here = emergency fallback only) |
 | Shared state | Supabase table `worker_state` | `strike_log.json`, `three_pm_log.json`, `sent_log.json`, `staff_dates.json` |
-| Dashboard | repo `mannveersingh/S-dashboard`, Vercel | Staff performance website + “Emails” tab (from the Sent folder) |
+| Dashboard | repo `mannveersingh/S-dashboard`, Vercel | Staff performance website + “Emails” tab + **Targets** tab; sign-in with Zoho / email code / password (its AGENTS.md) |
+| AI-written text | `worker/src/writer.py` + secret `KIRO_API_KEY` | Kiro writes intro / done / not-correct / tips / sign-off in Mannveer's voice; every number checked, else fixed text |
 
 ---
 
@@ -116,16 +118,24 @@ call-these-3-first · time across Zoho apps (CRM + Sign) · pending leads (15 li
 birthday / work-anniversary / festival banner · personal sign-off.
 Samples of every email: `templates/previews/*.html`, screenshots in `templates/screenshots/`.
 
-### Deadline target – by 10 December 2026 (Mannveer, 7 Dec 2026, Ludhiana)
-Alisha, Manisha, Gurbakshish, Simranjeet Thandi, Shivani **17** · Palak, Simranjeet Gill **7** · Indresh, Payal **5**
-(retained from 1 Dec). Shown at the top of every 9:30 email until 10 Dec with the line "If this target is not achieved by
-10 December 2026, management will take action or issue a warning." Config: `worker/config/settings.yaml → deadline_target`.
-
-### Personal monthly retainment targets (Mannveer, 5 Dec 2026)
-Alisha Garg, Gurbakshish Singh, Simranjeet Kaur Thandi, Manisha Rajput **45** · Palak Rajput (OTC) **25** ·
-Simranjeet Kaur Gill **21** · Payal Jain **20** · Indresh Kaur Gill, Nisha Kumari **10**.
-Everyone else: (branch target − listed targets in that branch) ÷ other counselors, rounded up → Shivani 34, Karnal 25 each,
-Surrey Canada 100 each. Branch targets: Ludhiana 300, Karnal 50, Surrey Canada 200.
+### Targets come from the dashboard (since 10 Dec 2026)
+Mannveer sets every target in **https://s-dashboard-ecru.vercel.app/targets**; nothing is typed in code any more.
+`worker/src/targets.py` loads them at the start of every run (log line `Targets: N rows from the dashboard Targets tab`):
+- **Personal monthly target** (`targets.kind='monthly'`): from a month until changed. People without one get
+  (branch target − personal targets in that branch) ÷ other counselors, rounded up (OTC without one: no target).
+  → 🎯 monthly target card + Note from Mannveer in the staff email, branch-manager and boss reports.
+- **Deadline target** (`targets.kind='deadline'`, start date + deadline date): shown at the top of the person's 9:30 email
+  from the email sent on the start date until the deadline itself, with "If this target is not achieved by <date>,
+  management will take action or issue a warning." The branch report lists everyone's progress; the boss report on the
+  first working day after the deadline lists who missed it (runbook 12.6). Several deadlines can exist; the earliest
+  running one is shown.
+- **Branch monthly target** (`branches.monthly_target`): Ludhiana, Karnal, Surrey Canada.
+- Retained = deals `Initial_Payment_Confirmation='Yes'`, counted on `Date_Confirmation`, by `Counselor_Owner`.
+If Supabase cannot be reached the run uses the old values in `settings.yaml` (`personal_targets`, `deadline_target`,
+`branch_managers.*.target`) and prints a yellow warning – they are a fallback only, do not edit them for real changes.
+Values on 10 Dec 2026: monthly Alisha, Gurbakshish, Simranjeet Thandi, Manisha 45 · Palak (OTC) 25 · Simranjeet Gill 21 ·
+Payal 20 · Indresh, Nisha 10; deadline 1–10 Dec: Alisha, Manisha, Gurbakshish, Simranjeet Thandi, Shivani 17 · Palak,
+Simranjeet Gill 7 · Indresh, Payal 5; branches Ludhiana 300, Karnal 50, Surrey Canada 200.
 
 ---
 
@@ -192,8 +202,8 @@ ZohoPeople.attendance.READ, ZohoSign.documents.READ, ZohoMail.messages.CREATE, Z
 
 | Change | Edit | Also update |
 |---|---|---|
-| Personal monthly target / 10-Dec style deadline target | `worker/config/settings.yaml` → `personal_targets` / `deadline_target` | runbook 11.5 / 12.6, this file §4 |
-| Branch target, branch manager, CC | `settings.yaml` → `branch_managers`, `branch_report_cc`, `ludhiana_staff_cc`, `boss_to` | runbook 3b / 9 |
+| Personal monthly / deadline / branch target | **Dashboard → Targets tab** (no code change) | – |
+| Branch manager, CC | `settings.yaml` → `branch_managers`, `branch_report_cc`, `ludhiana_staff_cc`, `boss_to` | runbook 3b / 9 |
 | Karnal staff / someone out of scope | `settings.yaml` → `branches.karnal` / `out_of_scope_users` | runbook 2b |
 | Grace, one-day relief, pause warnings for a person | `settings.yaml` → `grace_until` / `relief` / `warning_pause` | runbook 2d |
 | Office holiday | `settings.yaml` → `offices.<office>.holidays` | runbook 1 |
@@ -209,6 +219,10 @@ The Claude.ai project must hold the same text as this repo: `docs/RUNBOOK.md` �
 `worker/src/email_engine_extra.py` → `claude/surrey-email-engine-extra.py`. After changing one side, copy it to the other.
 
 ## 10. Change log
+- 2026-12-10 (afternoon) – **Targets moved to the dashboard Targets tab** (Supabase `targets`, `branches.monthly_target`;
+  `worker/src/targets.py`). Deadline targets now have their own start/deadline dates per person (any month); boss
+  report lists who missed each deadline. Kiro (`KIRO_API_KEY`) now writes the personal text in Mannveer's voice.
+  Dashboard: Sign in with Zoho + email code through Zoho Mail (S-dashboard AGENTS.md).
 - 2026-12-10 (phones) – Mannveer: phones must show the SAME layout as desktop (side-by-side tiles, cards and
   full tables), only smaller – a stacked mobile layout made emails far too long. The @media block in
   `email_engine.py` only shrinks text/spacing; never add stacking/hiding rules again. Checked at 360/390 px:
