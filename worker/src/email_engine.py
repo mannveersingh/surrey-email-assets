@@ -20,26 +20,30 @@ CSS = """<style>
 .kpi{box-sizing:border-box}
 .mshow{display:none}
 @media only screen and (max-width:640px){
+ /* PHONES: SAME LAYOUT AS DESKTOP (Mannveer, 10 Dec 2026) – nothing is stacked or hidden, only text and
+    spacing get smaller so the whole desktop design fits the screen and the email stays short. */
  .wrap{padding:0!important}
  .card{border-radius:0!important;border-left:0!important;border-right:0!important}
- .px{padding-left:16px!important;padding-right:16px!important}
- .logo{width:76px!important}
- .hdr-l{width:84px!important}
- .hdr-r{font-size:11px!important}
- .kpi{width:31.3%!important;margin:0 1% 9px!important;padding:12px 4px 10px!important}
- .kpi .n{font-size:21px!important}
- .half{width:100%!important;margin:0 0 10px!important}
- .third{width:100%!important;margin:0 0 10px!important}
- .hm{display:none!important}
- .mshow{display:block!important}
- .tbl td{padding:8px 5px!important;font-size:12px!important}
- .tbl span{font-size:9.5px!important;padding:2px 6px!important;white-space:normal!important;line-height:1.3!important;border-radius:8px!important}
- .btn a{display:block!important;padding:13px 16px!important}
- .h1{font-size:19px!important}
- .lad{display:block!important;width:auto!important;margin:0 0 6px!important;text-align:left!important;padding:9px 12px!important}
- .lad .st{display:inline!important;margin-right:8px!important}
- .lad .lb{display:inline!important}
- .tl td{font-size:9px!important}
+ .px{padding-left:10px!important;padding-right:10px!important;font-size:12.5px!important}
+ .logo{width:62px!important}
+ .hdr-l{width:68px!important}
+ .hdr-r{font-size:10.5px!important}
+ .h1{font-size:17px!important}
+ .kpi{padding:8px 1px 7px!important;border-radius:7px!important}
+ .kpi .n{font-size:16px!important}
+ .kpi .kl{font-size:8.5px!important;margin-top:3px!important}
+ .half,.third{padding:10px 8px!important}
+ .tbl td{padding:6px 3px!important;font-size:10.5px!important}
+ .tbl span{font-size:8.5px!important;padding:2px 4px!important;white-space:normal!important;line-height:1.3!important;border-radius:8px!important}
+ .tbs td{padding:6px 2px!important;font-size:10px!important}
+ .tl td{font-size:8px!important}
+ .al{padding:10px 8px!important}
+ .lad{padding:8px 2px!important}
+ .lad .lb{font-size:10px!important}
+ .lad .st{font-size:8px!important}
+ .tbw td{padding:5px 2px!important;font-size:9px!important}
+ .tbw span{font-size:7.5px!important;padding:2px 3px!important}
+ .tbw .nw{white-space:normal!important;font-size:9px!important;padding:0!important}
 }
 </style>"""
 
@@ -67,7 +71,7 @@ def kpis(items, rows2=None):
         a=kpis(items); b=kpis(rows2)
         a=a[a.index('">')+2:a.rindex('</td></tr>')]; b=b[b.index('">')+2:b.rindex('</td></tr>')]
         return f'<tr><td class="px" style="background:#fff;padding:20px 22px 10px;text-align:center;font-size:0;border-bottom:1px solid {LINE};">{a}<div style="height:2px;"></div>{b}</td></tr>'
-    cells = "".join(f"""<div class="kpi" style="display:inline-block;box-sizing:border-box;vertical-align:top;width:18.4%;margin:0 0.8% 10px;background:#fff;border:1px solid {LINE};border-top:4px solid {c};border-radius:10px;padding:14px 6px 12px;text-align:center;{FONT}"><div class="n" style="font-size:24px;font-weight:800;color:{c};line-height:1.1;">{E(n)}</div><div style="font-size:11px;color:{GREY};margin-top:6px;line-height:1.3;">{E(l)}</div></div>""" for n,l,c in items)
+    cells = "".join(f"""<div class="kpi" style="display:inline-block;box-sizing:border-box;vertical-align:top;width:18.4%;margin:0 0.8% 10px;background:#fff;border:1px solid {LINE};border-top:4px solid {c};border-radius:10px;padding:14px 6px 12px;text-align:center;{FONT}"><div class="n" style="font-size:24px;font-weight:800;color:{c};line-height:1.1;">{E(n)}</div><div class="kl" style="font-size:11px;color:{GREY};margin-top:6px;line-height:1.3;">{E(l)}</div></div>""" for n,l,c in items)
     return f'<tr><td class="px" style="background:#fff;padding:20px 22px 10px;text-align:center;font-size:0;border-bottom:1px solid {LINE};">{cells}</td></tr>'
 
 def h(text, color=DEEP):
@@ -83,7 +87,7 @@ def badge(text, kind):
 
 def alert(inner, tone="red"):
     bd, bg = (RED, "#FDF2F2") if tone=="red" else (GREEN, "#EEFAF2")
-    return f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid {LINE};border-left:5px solid {bd};border-radius:8px;background:{bg};"><tr><td style="padding:14px 16px;{FONT}font-size:13px;line-height:1.7;">{inner}</td></tr></table>'
+    return f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid {LINE};border-left:5px solid {bd};border-radius:8px;background:{bg};"><tr><td class="al" style="padding:14px 16px;{FONT}font-size:13px;line-height:1.7;">{inner}</td></tr></table>'
 
 def numbered(items):
     return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:13px;line-height:1.6;">' + "".join(
@@ -506,11 +510,11 @@ def team_table(rows):
     th="".join(f'<td align="{"left" if j==0 else "center"}" {"class=hm " if j in HIDE else ""}style="padding:9px 8px;font-weight:700;">{x}</td>' for j,x in enumerate(heads))
     out=""
     for i,r in enumerate(rows):
-        vals=[r["role"],r["leads_in"],r["calls"],r["overdue"],r["converted"],f'<span style="white-space:nowrap">{E(r["crm_time"])}</span>']
+        vals=[r["role"],r["leads_in"],r["calls"],r["overdue"],r["converted"],f'<span class="nw" style="white-space:nowrap">{E(r["crm_time"])}</span>']
         bg = "#FDF2F2" if r["status"] in ("w1","w2","w3","w4","review") else (SOFT if i%2 else "#fff")
         cells="".join(f'<td align="{"left" if j==0 else "center"}" {"class=hm " if j in HIDE else ""}style="padding:8px;border-bottom:1px solid {LINE};{"color:"+GREY+";font-size:11px;" if j==0 else ""}">{v if j==5 else E(v)}</td>' for j,v in enumerate(vals))
         out+=f'<tr style="background:{bg};"><td style="padding:8px;border-bottom:1px solid {LINE};font-weight:600;">{E(r["name"])}</td>{cells}<td style="padding:8px;border-bottom:1px solid {LINE};">{st(r["status"])}</td></tr>'
-    return f'''<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="tbl" style="font-size:12px;border:1px solid {LINE};border-collapse:separate;border-radius:8px;overflow:hidden;">
+    return f'''<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="tbl tbw" style="font-size:12px;border:1px solid {LINE};border-collapse:separate;border-radius:8px;overflow:hidden;">
 <tr style="{GRAD}color:#fff;"><td style="padding:9px 8px;font-weight:700;">Team member</td>{th}<td style="padding:9px 8px;font-weight:700;">Status</td></tr>{out}</table>'''
 
 def office_card(o, third=False):

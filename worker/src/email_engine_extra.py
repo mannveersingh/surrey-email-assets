@@ -123,7 +123,7 @@ def branch_email(d):
         tr += (f'<tr style="background:{bg};"><td style="padding:7px;border-bottom:1px solid {LINE};font-weight:600;">{E(r["name"])}'
                f'<div style="font-size:10px;font-weight:400;color:{GREY};">{E(r.get("role", ""))}</div></td>{cells}'
                f'<td style="padding:7px 4px;border-bottom:1px solid {LINE};color:{c};font-weight:700;font-size:11px;">{lab}</td></tr>')
-    body += section(h("Employee-wise performance") + f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="tbl" style="font-size:12px;border:1px solid {LINE};border-collapse:separate;border-radius:8px;overflow:hidden;"><tr style="{GRAD}color:#fff;"><td style="padding:8px;font-weight:700;">Team member</td>{th}<td style="padding:8px 4px;font-weight:700;">Status</td></tr>{tr}</table>'
+    body += section(h("Employee-wise performance") + f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="tbl tbw" style="font-size:12px;border:1px solid {LINE};border-collapse:separate;border-radius:8px;overflow:hidden;"><tr style="{GRAD}color:#fff;"><td style="padding:8px;font-weight:700;">Team member</td>{th}<td style="padding:8px 4px;font-weight:700;">Status</td></tr>{tr}</table>'
                     + f'<p style="margin:6px 0 0;font-size:11px;color:{GREY};">Pend. = leads from 20 Nov onward with no call or note by anyone. Overdue = open tasks and scheduled calls past their due date. Ret. = Initial Payment Confirmation "Yes" with Date Confirmation on that day, credited to the deal’s Counselor Owner. MTD = retained this month.</p>')
     # B
     b = list(d.get("completed", []))
@@ -184,7 +184,7 @@ def branch_email(d):
                      + "".join(f'<td align="center" style="padding:8px;border-bottom:1px solid {LINE};">{E(x.get(k, "–"))}</td>' for k in ("leads_assigned", "leads_created", "calls"))
                      + f'<td align="center" style="padding:8px;border-bottom:1px solid {LINE};color:{RED};font-weight:800;">0</td>'
                      + f'<td align="center" style="padding:8px;border-bottom:1px solid {LINE};">{E(x.get("mtd", "–"))}</td></tr>')
-        tbl = (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="tbl" style="font-size:12px;border:1px solid {LINE};border-collapse:separate;border-radius:8px;overflow:hidden;background:#fff;margin:10px 0;">'
+        tbl = (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="tbl tbs" style="font-size:12px;border:1px solid {LINE};border-collapse:separate;border-radius:8px;overflow:hidden;background:#fff;margin:10px 0;">'
                f'<tr style="{GRAD}color:#fff;"><td style="padding:8px;font-weight:700;">Counselor</td><td align="center" style="padding:8px;font-weight:700;">Leads assigned</td>'
                f'<td align="center" style="padding:8px;font-weight:700;">Leads created</td><td align="center" style="padding:8px;font-weight:700;">Calls</td>'
                f'<td align="center" style="padding:8px;font-weight:700;">Retained</td><td align="center" style="padding:8px;font-weight:700;">Month</td></tr>{rows}</table>')

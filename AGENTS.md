@@ -206,6 +206,10 @@ The Claude.ai project must hold the same text as this repo: `docs/RUNBOOK.md` �
 `worker/src/email_engine_extra.py` → `claude/surrey-email-engine-extra.py`. After changing one side, copy it to the other.
 
 ## 10. Change log
+- 2026-12-10 (phones) – Mannveer: phones must show the SAME layout as desktop (side-by-side tiles, cards and
+  full tables), only smaller – a stacked mobile layout made emails far too long. The @media block in
+  `email_engine.py` only shrinks text/spacing; never add stacking/hiding rules again. Checked at 360/390 px:
+  every template fits (320 px phones: boss/branch tables scroll ~25 px). Screenshots refreshed.
 - 2026-12-10 (later) – Claude weekly limit used up until Mon 14 Dec: "Claude-off mode" ON (GitHub sends at Claude's
   times, auto switch-back 14 Dec). Our own [COPY]/[TEST]/[DRAFT] emails no longer make the backup wait 15 minutes.
   Supabase sync now also stores converted leads (Zoho hides them in normal queries).
