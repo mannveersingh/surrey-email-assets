@@ -152,6 +152,14 @@ Main goal: **retainment targets**.
   so that email went to Mannveer as a draft only. Public Actions logs print totals only, never per-person results.
 - [COPY] versions of the 11 Dec India emails were sent to Mannveer before 9:30 IST (so the 9:35 copy run skips them).
 
+**Follow-up the same morning (Mannveer):** only **one warning per day** (a missed target no longer adds a second level when the
+daily rules already raised it); the one warning pause that was active was removed; a missing 1–10 Dec deadline target was added to
+the dashboard Targets table with the number Mannveer chose (row written by Claude on his instruction – normally only he edits targets);
+someone absent on the result day gets a separate "Retainment Target Result" email as soon as they check in; branch managers get a daily
+💳 list of deals with Initial Payment Request ticked but not confirmed, with the instruction to send them to accounts.
+Two pushes were blocked by the auto-mode privacy check because the text named staff with warning data – keep names, levels and
+results out of this public repo, its commit messages and the Actions logs.
+
 ---
 
 ## Open items / reminders
@@ -160,7 +168,6 @@ Main goal: **retainment targets**.
 |---|---|
 | Mon 14 Dec 2026 | Claude-off mode switches back by itself. If his limit is used up again, rerun parts A + C of `supabase/claude_off_mode.sql` with the new reset date. |
 | Before 14 Dec 2026 | Mannveer uploads the new runbook **and both engine files** (`surrey-daily-email-runbook.md`, `surrey-email-engine.py`, `surrey-email-engine-extra.py` in the repo root = copies of docs/RUNBOOK.md and worker/src/email_engine*.py) to the Claude.ai project, so Claude runs follow 12.8 for the 20 Dec result. |
-| 11 Dec 2026 | One level-3 draft from the 10 Dec result is waiting for Mannveer's approval (not sent to the employee). |
 | Mon 21 Dec 2026 | First automatic result day for the 20 Dec target (Sunday deadline → Monday email). |
 | Every session | Check Claude.ai runs still write `last_judged` / levels to `worker_state.strike_log.json`. |
 | Before 10 Dec 2027 | Renew the GitHub token `github_dispatch_token` in Supabase `app_secrets`, or the on-time starts stop (401 in `email_trigger_status`). |
