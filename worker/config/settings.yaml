@@ -107,6 +107,10 @@ rules:
   # Level 3+ is still never sent to the employee (draft to Mannveer). Set to false to stop these warnings.
   deadline_miss_warning: true
 
+email_theme:               # weekly look of every email (src/themes.py) – changes by itself every Monday
+  enabled: true             # false = the classic red look every day
+  fixed:                    # optional: crimson | navy | graphite | plum | teal | wine = keep one look (empty = rotate weekly)
+
 writer:
   enabled: true             # Kiro writes the personal text when the KIRO_API_KEY secret is set; without it = fixed text
   kiro_model: claude-sonnet-4.6   # if Kiro rejects this id, writer.py retries with Kiro's default model

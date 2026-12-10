@@ -17,7 +17,7 @@ import yaml
 sys.path.insert(0, os.path.dirname(__file__))
 import email_engine as EE, email_engine_extra as EX
 from zoho import Zoho
-import data as D, rules as R, state as S, writer as W, targets as T, deadline as DL
+import data as D, rules as R, state as S, writer as W, targets as T, deadline as DL, themes as TH
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "out")
 
@@ -876,5 +876,8 @@ if __name__ == "__main__":
             # but show it as a yellow warning in the Actions page instead of a silent green tick.
             print(f"::warning::Started late – outside local window {args.window} (local hour {h}). Nothing sent by this run.")
             sys.exit(0)
+    # Weekly look + Kiro motto (themes.py). Text only; never changes numbers. A dry run does not save the motto.
+    TH.setup(cfg, datetime.now(ZoneInfo(cfg["offices"]["canada" if args.mode == "boss" else args.office]["tz"])).date(),
+             save=not args.dry)
     z = Zoho(cfg)
     {"staff": run_staff, "reminder": run_reminder, "preview": run_preview, "boss": run_boss}[args.mode](args, cfg, z)

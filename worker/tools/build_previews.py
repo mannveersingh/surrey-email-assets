@@ -4,7 +4,11 @@ Nothing is sent. Names and numbers below are invented."""
 import os, sys
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.insert(0, os.path.join(ROOT, "worker", "src"))
-import email_engine as EE, email_engine_extra as EX
+import email_engine as EE, email_engine_extra as EX, themes as TH
+from datetime import date
+
+# Weekly look (themes.py): previews use the theme of the build week; templates/previews/themes/ shows all six.
+TH.CURRENT = TH.pick(date.today(), focus="Same-day first calls")
 
 OUT = os.path.join(ROOT, "templates", "previews")
 os.makedirs(OUT, exist_ok=True)
@@ -163,4 +167,9 @@ prev = {"date_label": DATE, "send_label": "~9:44 AM IST",
                  "items": [{"name": "Sample Lead 1", "detail": "arrived 02 Dec 11:20 AM", "module": "Leads", "id": "1"}]}],
         "other": ["Neha Sharma – all clear", "Simran Kaur – all clear", "Sample Absent – absent"]}
 open(os.path.join(OUT, "warning_preview.html"), "w").write(EX.preview_email(prev))
-print("written:", sorted(os.listdir(OUT)))
+GAL = os.path.join(OUT, "themes"); os.makedirs(GAL, exist_ok=True)
+for i, t in enumerate(TH.THEMES):
+    TH.CURRENT = dict(TH.pick(date(2026, 12, 14 + i)), **{k: v for k, v in t.items() if k != "strip"}, focus="Same-day first calls")
+    open(os.path.join(GAL, f"{i + 1}_{t['key']}_staff.html"), "w").write(EE.staff_email(staff["staff_target_achieved"]))
+    open(os.path.join(GAL, f"{i + 1}_{t['key']}_branch.html"), "w").write(EX.branch_email(branch))
+print("written:", sorted(os.listdir(OUT)), "+ themes/", sorted(os.listdir(GAL)))
