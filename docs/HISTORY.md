@@ -1,0 +1,138 @@
+# HISTORY.md – what was asked and done in past AI chats
+
+**Read this after AGENTS.md.** It is the memory of every past AI (Claude Code) session on this system, so a new AI
+does not ask Mannveer things he already answered or undo decisions he already made.
+AGENTS.md = how the system works today. docs/RUNBOOK.md = the email rules. This file = **why it is like this and
+what Mannveer asked for**, in date order. Newest decisions win.
+
+> Public repo: no secrets, no warning levels or other private staff data here (AGENTS.md rules 5–6).
+> Add a new section at the bottom after every session (date, what Mannveer asked, what was done, what is open).
+
+---
+
+## How Mannveer likes to work (read this first)
+
+- He writes short messages, often in CAPITALS and with typos – read for meaning, not wording.
+- **Do the work yourself** when you can ("can you do all the things by yourself"). Use the Claude in Chrome
+  extension for Zoho / Supabase / Vercel / GitHub web pages. Stop only for things that need his own click:
+  generating tokens, typing passwords or codes, accepting a Zoho permission screen.
+- Explain results **in simple words**, with short tables. Say what you checked against live Zoho.
+- He wants **staff, branch managers and bosses to always get their emails on time, with accurate numbers**,
+  even when Claude usage is used up.
+- He wants the repos' .md files kept up to date **"so any AI can understand"** – after every change, update
+  AGENTS.md (both repos), docs/RUNBOOK.md and this file.
+- When his Claude limit is used up, he does **not** want to be asked to verify – just switch on Claude-off mode
+  with the new reset date (AGENTS.md §3b).
+- Targets are set by him in the **dashboard Targets tab**. Never tell him to edit targets in code.
+- Never disable the Claude.ai scheduled tasks. Never delete anything without asking.
+
+## The two repos and the services
+
+| What | Where |
+|---|---|
+| Email system (this repo) | github.com/mannveersingh/surrey-email-assets – templates, runbook, GitHub Actions backup |
+| Dashboard | github.com/mannveersingh/S-dashboard → s-dashboard-ecru.vercel.app (has its own AGENTS.md) |
+| Database | Supabase project "surrey-dashboard" – Zoho sync every 10 min, worker_state, targets, email_log, pg_cron triggers |
+| Main sender | Claude.ai scheduled tasks in the project "Surrey Immigration user Daily activity" |
+| AI writer for backup emails | Kiro (kiro.dev) CLI, repo secret `KIRO_API_KEY`, model Claude Sonnet |
+
+---
+
+## Timeline
+
+### 19 Nov 2026 – logo
+- Surrey logo added (`surrey-logo-300.png`, `-600.png`) for the email header, served from raw.githubusercontent.com.
+
+### 4 Dec 2026 – "why git action is failed"
+- At that time the repo had no workflows at all, so nothing had failed here. Mannveer was asked for the link of the
+  failing run (it was probably another repo). No change made.
+
+### 5–7 Dec 2026 – the email system moved into this repo
+- Built the full system: templates (`worker/src/email_engine*.py`), GitHub Actions backup sender, daily
+  "[COPY]" workflow to Mannveer, runbook copy, README.
+- Fixes: COQL max 2 conditions per bracket (`nest_where`), new Supabase `sb_secret_` keys, intro greeting, full
+  pending count.
+- Added: retainment-check justification, leads-vs-retained 6-day chart, monthly personal targets, "Note from
+  Mannveer", attendance block, warning-preview email, gallery of all templates + screenshots.
+- 7 Dec: 10 December deadline targets (1–10 Dec) for Ludhiana staff.
+
+### 9–10 Dec 2026 (night, IST) – "keep sending when Claude usage is full"
+**Asked:** Claude usage was full. GitHub Actions must send every email (staff, 3 PM reminders, branch managers,
+boss) on time with accurate data and professional templates; audit both repos and the dashboard; update all docs so
+any AI can understand.
+
+**Mannveer's decisions:** go **live** (`TEST_MODE=0`); data read **directly from Zoho**; do the timer fix in his Chrome.
+
+**Done:**
+- Found the real problem: GitHub's `schedule:` started runs **7–13 hours late**, so the backup had never sent
+  anything. Fix: **Supabase pg_cron → GitHub `workflow_dispatch`** at the exact minute (`supabase/email_triggers.sql`,
+  14 jobs `email-*`, token `github_dispatch_token` in `app_secrets`, **expires 10 Dec 2027 – renew it**).
+  Mannveer generated the token himself (AI does not type tokens).
+- Accuracy fixes (commit 54ef96b): Indresh warning pause (`warning_pause`), no double warning level for the same day
+  (`last_judged`), overdue = due before today, retained clients excluded, level 3+ → "[DRAFT – NOT SENT]" to Mannveer,
+  boss "Warnings issued" counted from the Sent folder, 11 Dec boss list of who missed the 10 Dec target, email size guard.
+- Two staff members' warning levels in Supabase were corrected by hand to match the warnings they really got –
+  Claude.ai runs had stopped writing levels to `worker_state` after 7 Dec. Claude runs must write `last_judged`
+  (runbook 12.5).
+- **"Can Supabase sync everything?"** – it missed **converted leads** (Zoho hides them in normal Leads queries).
+  Fixed in S-dashboard `zoho-sync` (commit 58da1f2) and backfilled from 1 Oct; emails count them too (commit 098fe75).
+  December then matched Zoho exactly (leads, calls, tasks, notes, deals, retained). Still **not** synced: deleted
+  records, Meetings/Events, Contacts, Zoho Sign (emails read Zoho directly, so they are not affected).
+- Confirmed every active Claude.ai task is covered by a backup job (table in AGENTS.md §3).
+
+### 10 Dec 2026 – Claude weekly limit used up until Mon 14 Dec
+**Asked:** "send email at time of Claude by git action, do not need to verify"; check the 10 Dec target; check the
+templates match the PDF of a real Claude email; make templates accurate and fully responsive; use Kiro API key for
+Claude-like text; recover the dashboard password.
+
+**Done:**
+- **Claude-off mode ON** (`supabase/claude_off_mode.sql`, commit 7fedb90): backup's first slot moved to Claude's own
+  times (7:00 / 9:30 / 15:00 IST, 9:30 / 15:00 / 18:00 PT). Job `email-claude-back-on` switches back by itself
+  **Mon 14 Dec 2026 00:00 UTC**. Our own [COPY]/[TEST]/[DRAFT] mails no longer delay the backup.
+- Templates in GitHub were confirmed identical to the Claude project files and the PDF. Backup text rewritten to
+  sound like Claude's (real-number intro, 0:00-duration calls under "not correct", personal sign-off) – commit c4931e2.
+- **Phones:** Mannveer wants the **same layout as desktop, only smaller** – stacking made emails far too long.
+  Never add stacking/hiding CSS again (commit 34dab4a).
+- **Kiro writer** (commit 89ae2d1): `worker/src/writer.py`; Kiro writes intro / done / not-correct / tips /
+  sign-off in Mannveer's voice; every number is checked, otherwise the fixed text is used. Secret added 10 Dec; test run
+  showed "Writer: Kiro … wrote text for 8 of 8 people".
+
+### 10 Dec 2026 (day) – dashboard sign-in, Targets tab
+**Asked:** what was pending from the morning (PC was off); reset password / add team members; the Supabase email
+link did not work – remove it and add a login without a password; "Sign in with Zoho" too; do it all yourself via
+the Chrome extension; make sure both repos, Actions and templates are up to date; **a Targets tab where he types
+targets with dates and the emails read them**; "is this information up to date".
+
+**Done (S-dashboard):**
+- Supabase email link removed (free plan sends from a shared address, ~2/hour, Zoho Mail drops them).
+  New sign-in: **Sign in with Zoho** (new Zoho API Console client "Surrey dashboard login"; the Self Client used by
+  emails/sync was not touched) · **Email code** sent through Zoho Mail from mannveer@surreyic.com · Password.
+  Vercel env: `SUPABASE_SERVICE_ROLE_KEY`, `ZOHO_LOGIN_CLIENT_ID`, `ZOHO_LOGIN_CLIENT_SECRET`.
+  **Add a team member = add one row in the `admins` table** (everyone in it sees all data).
+- **Targets tab** (`/targets`, commit 73c5944): branch monthly targets, personal monthly targets (stay until
+  changed), deadline targets with start + deadline date. Emails read them each run via `worker/src/targets.py`
+  (commit 5986a08); `settings.yaml` targets are fallback only.
+- Dashboard numbers checked against live Zoho (retained matched exactly; "Assigned" is higher than Zoho's list
+  because converted leads are added back). Warning badges were stale – now a trigger on `worker_state` keeps them in
+  sync with the emails (commit 65c8d4b).
+
+**Left open for Mannveer:** before Claude is back on **Mon 14 Dec**, upload the updated
+`surrey-daily-email-runbook.md` (same as `docs/RUNBOOK.md`) to the Claude.ai project, replacing the old one, so
+Claude runs also read targets from the dashboard. An AI here cannot reach Claude.ai projects.
+
+### 11 Dec 2026 – this file
+- Mannveer asked that every past chat be remembered in an .md file any AI can understand → this file.
+- The three loose files in the repo root (`surrey-daily-email-runbook.md`, `surrey-email-engine.py`,
+  `surrey-email-engine-extra.py`) are byte-identical to `docs/RUNBOOK.md` and `worker/src/email_engine*.py`.
+  They are untracked; he was told he can delete them (do not delete them yourself).
+
+---
+
+## Open items / reminders
+
+| When | What |
+|---|---|
+| Mon 14 Dec 2026 | Claude-off mode switches back by itself. If his limit is used up again, rerun parts A + C of `supabase/claude_off_mode.sql` with the new reset date. |
+| Before 14 Dec 2026 | Mannveer uploads the new runbook to the Claude.ai project (see above). |
+| Every session | Check Claude.ai runs still write `last_judged` / levels to `worker_state.strike_log.json`. |
+| Before 10 Dec 2027 | Renew the GitHub token `github_dispatch_token` in Supabase `app_secrets`, or the on-time starts stop (401 in `email_trigger_status`). |

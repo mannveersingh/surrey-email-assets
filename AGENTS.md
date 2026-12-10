@@ -4,6 +4,8 @@ This repo is the **daily Zoho CRM email system** of Surrey Immigration Consultan
 (offices: Ludhiana and Karnal in India, Surrey BC in Canada). Owner: **Mannveer Singh,
 CRM Administration** (mannveer@surreyic.com). This file explains every moving part,
 where it lives, and the rules you must never break.
+**Past chats, Mannveer's decisions and how he likes to work: [docs/HISTORY.md](docs/HISTORY.md)** – read it next, and
+add a section to it at the end of every session.
 
 ---
 
