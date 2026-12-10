@@ -441,6 +441,12 @@ def deadline_warning(cfg, uid, day, state, status, lab, note, fr):
     why = f'Retainment target for {fr["deadline_label"]} not achieved ({fr["done"]} of {fr["target"]}) – {R.LEVEL_TXT[lvl]}.'
     return f"w{lvl}", R.LEVEL_TXT[lvl], why + (" " + note if note and status.startswith("w") else "")
 
+def warn_label(w):
+    """Level 3+ is only a draft for Mannveer (runbook 0.5) – never call it 'issued' to managers."""
+    if w and w not in ("WARNING 1", "WARNING 2"):
+        return f"{w} – waiting for Mannveer's approval"
+    return w
+
 def writer_deadline(fr):
     if not fr:
         return None
@@ -462,11 +468,12 @@ def branch_final(cfg, rs, DR, manager, pend_by_uid=None):
         if fr.get("conv") is not None and fr.get("team_conv") is not None and fr["conv"] < fr["team_conv"]:
             ask.append("how leads are followed up after the first call")
         if r["pending"]:
-            ask.append(f'{len(r["pending"])} leads still without a call or note')
+            n = len(r["pending"]); ask.append(f'{n} lead{"s" if n != 1 else ""} still without a call or note')
         if fr["requests"]:
             ask.append(f'{len(fr["requests"])} payment request(s) waiting for accounts')
         rows.append({"name": r["user"]["full_name"], **{k: fr[k] for k in ("target", "done", "short", "cat", "leads", "calls", "calls_per_day",
-                     "conv", "team_conv", "zero_days", "work_days")}, "requests": len(fr["requests"]), "warning": fr.get("warning"),
+                     "conv", "team_conv", "zero_days", "work_days")}, "requests": len(fr["requests"]),
+                     "warning": warn_label(fr.get("warning")),
                      "ask": "; ".join(ask[:3])})
         reqs += [dict(x, who=r["user"]["full_name"]) for x in fr["requests"]]
     if not rows:

@@ -439,7 +439,7 @@ def deadline_result_block(r, first="", manager="your branch manager", warning=No
         why.append(f"Only <b>{r['conv']}%</b> of your leads became retained clients – for colleagues who achieved the target it was <b>{r['team_conv']}%</b>. "
                    f"Your leads are not being followed up all the way to payment.")
     if pending_leads:
-        why.append(f"<b>{pending_leads}</b> of your leads still have no call or note.")
+        why.append(f"<b>{pending_leads}</b> of your leads still {'have' if pending_leads != 1 else 'has'} no call or note.")
     if reqs:
         why.append(f"<b>{len(reqs)}</b> payment request{'s are' if len(reqs) != 1 else ' is'} still not confirmed by accounts (listed below).")
     todo = [f"<b>Reply to this email today with your written justification</b>: why the target was not achieved, which clients you expected to close and what stopped them.",

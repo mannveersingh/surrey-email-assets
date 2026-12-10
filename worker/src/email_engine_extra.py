@@ -238,7 +238,7 @@ def deadline_final_section(df, manager="Ratika"):
     for i, r in enumerate(rows):
         bg = "#F1FAF4" if r["cat"] == "achieved" else ("#FFF8EC" if r["cat"] == "pending" else "#FDF2F2")
         tr += (f'<tr style="background:{bg};"><td style="padding:8px;border-bottom:1px solid {LINE};font-weight:600;">{E(r["name"])}'
-               + (f'<div style="font-size:10px;color:{RED};font-weight:700;">{E(r["warning"])} issued</div>' if r.get("warning") else "") + '</td>'
+               + (f'<div style="font-size:10px;color:{RED};font-weight:700;">{E(r["warning"])}{"" if "approval" in r["warning"] else " issued"}</div>' if r.get("warning") else "") + '</td>'
                f'<td align="center" style="padding:8px 2px;border-bottom:1px solid {LINE};">{r["target"]}</td>'
                f'<td align="center" style="padding:8px 2px;border-bottom:1px solid {LINE};font-weight:800;color:{GREEN if r["cat"] == "achieved" else DEEP};">{r["done"]}</td>'
                f'<td align="center" style="padding:8px 2px;border-bottom:1px solid {LINE};color:{AMBER};font-weight:700;">{r["requests"] or "–"}</td>'
@@ -300,7 +300,7 @@ def boss_deadline_section(blocks):
         lines = []
         if names("achieved"): lines.append(f'🏆 <b>Achieved:</b> {names("achieved")}')
         if names("pending"): lines.append(f'⏳ <b>Complete once accounts confirm the payment:</b> {names("pending")}')
-        if names("missed"): lines.append(f'⚠️ <b>Not achieved – warning issued, justification asked, branch manager to meet them today:</b> {names("missed")}')
+        if names("missed"): lines.append(f'⚠️ <b>Not achieved – warning, justification asked, branch manager to meet them today:</b> {names("missed")}')
         if b.get("requests"): lines.append(f'💳 <b>{len(b["requests"])}</b> payment request(s) are waiting for accounts confirmation.')
         out += section(h(f'🏁 {b["flag"]} {E(b["branch"])} – {E(b["label"])} retainment target result', DEEP) + deadline_scoreboard(b)
                        + f'<p style="margin:10px 0 0;font-size:13px;line-height:1.8;">' + "<br>".join(lines) + '</p>')
