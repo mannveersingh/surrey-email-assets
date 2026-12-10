@@ -57,7 +57,7 @@ def sent_today(z, tz):
             SENT_CACHE[tz] = None
     return SENT_CACHE[tz]
 
-MARK = {"staff": ("Daily CRM Report", "Your Week"), "reminder": ("Pending Activities",),
+MARK = {"target": ("Retainment Target Result",), "staff": ("Daily CRM Report", "Your Week"), "reminder": ("Pending Activities",),
         "branch": ("Branch Manager Daily Report",), "preview": ("Warning preview",), "boss": ("Daily Sales Team CRM Report",)}
 
 WAITED = set()
@@ -293,7 +293,7 @@ def run_staff(args, cfg, z):
             print("Deadline result carried to a later email (person was absent on result day)")
         if fr and present:
             new_state.pop("deadline_carry", None)
-            status, lab, note = deadline_warning(cfg, uid, day, new_state, status, lab, note, fr)
+            status, lab, note = deadline_warning(cfg, uid, day, new_state, status, lab, note, fr, (strike.get(uid) or {}).get("level", 0))
         elif fr and not present and fr["cat"] != "achieved":
             carry_absent[uid] = fr
         pend = [l for l in f["leads"] if l["first_touch"] is None]
@@ -413,6 +413,7 @@ def run_staff(args, cfg, z):
     if changed:
         S.save("strike_log.json", strike); S.save("strike_history.json", hist[-3000:])
     run_branch(args, cfg, z, office, day, results, att, attd, cg, DR)
+    send_carried_results(args, cfg, z, office, users, strike, carry_absent)
 
 # ------------------------------------------------------------------ DEADLINE TARGETS (runbook 12.8)
 def deadline_results(z, cfg, office, day, users, cg=None):
@@ -429,10 +430,15 @@ def deadline_results(z, cfg, office, day, users, cg=None):
         print("Deadline result: " + ", ".join(f'{c} {sum(1 for f in fin if f["cat"] == c)}' for c in ("achieved", "pending", "missed")))
     return DR
 
-def deadline_warning(cfg, uid, day, state, status, lab, note, fr):
-    """A missed deadline target adds one warning level (Mannveer, 11 Dec 2026). Not for grace / paused people."""
+def deadline_warning(cfg, uid, day, state, status, lab, note, fr, old_level=None):
+    """A missed deadline target adds one warning level (Mannveer, 11 Dec 2026). Not for grace / paused people.
+    ONE WARNING PER DAY (Mannveer, 11 Dec 2026): if the daily rules already raised the level today (old_level =
+    level saved before this run), the missed target is recorded but does not add a second level."""
     if fr["cat"] != "missed" or status in ("absent", "new") or R.paused(cfg, uid, day):
         return status, lab, note
+    key = f'{fr["start"]}..{fr["end"]}'
+    if old_level is not None and state.get("level", 0) > old_level and key not in (state.get("deadline_warned") or []):
+        state.setdefault("deadline_warned", []).append(key)        # already warned today -> no second level
     lvl = DL.apply_warning(cfg, state, fr)
     if lvl is None:
         return status, lab, note
@@ -445,6 +451,47 @@ def warn_label(w):
     if w and w not in ("WARNING 1", "WARNING 2"):
         return f"{w} – waiting for Mannveer's approval"
     return w
+
+def send_carried_results(args, cfg, z, office, users, strike, extra=None):
+    """Someone absent on the result day: as soon as they have checked in (any later 9:30 / 10:30 run or the 3 PM run),
+    send them a separate 'Retainment Target Result' email with the result and the warning (Mannveer, 11 Dec 2026)."""
+    tz = cfg["offices"][office]["tz"]
+    today = datetime.now(ZoneInfo(tz)).date().isoformat()
+    due = {u["id"]: (strike.get(u["id"]) or {}).get("deadline_carry") or (extra or {}).get(u["id"]) for u in users}
+    due = {k: v for k, v in due.items() if v}
+    if not due:
+        return
+    us = [u for u in users if u["id"] in due]
+    att = D.attendance(z, cfg, today, us)
+    nxt = deadline_results(z, cfg, office, D.report_day(cfg, office), us)
+    changed = False
+    for u in us:
+        uid = u["id"]
+        if att.get(uid) != "Present":
+            print("Target result for an absent person waits: not checked in yet today"); continue
+        st = json.loads(json.dumps(strike.get(uid) or {"level": 0}))
+        fr = due[uid]; st.pop("deadline_carry", None)
+        old = st.get("level", 0)
+        status, lab, note = deadline_warning(cfg, uid, today, st, "ok", "", "", fr, old)
+        lvl = st.get("level", 0)
+        br = cfg["branch_managers"][u["branch"]]["first"]
+        body = (EE.section(f'<p style="margin:0 0 12px;"><b>{HT.escape(u["first_name"])}</b>,</p><p style="margin:0;">You were absent on the day the result of '
+                           f'your retainment target was shared with the team, so here is your result for <b>{fr["deadline_label"]}</b>.</p>'
+                           + EE.deadline_result_block(fr, u["first_name"], br, fr.get("warning"), 0)
+                           + EE.deadline_block((nxt.get(uid) or {}).get("next")))
+                + EE.section('<p style="margin:6px 0 22px;font-size:13px;">Regards,<br><b>Mannveer Singh</b><br>CRM Administration · Surrey Immigration Consultancy</p>'))
+        html = EE.shell("Retainment Target Result", f'{HT.escape(u["full_name"])} · {fr["deadline_label"]}', body)
+        subj = (f'⚠️ {lab} – ' if status.startswith("w") else "") + f'Retainment Target Result – {fr["deadline_label"]} – {u["full_name"]}'
+        cc = cfg["ludhiana_staff_cc"] if u["branch"] == "ludhiana" else None
+        key = f'target:{office}:{fr["end"]}:{uid}'
+        if lvl >= 3 and status.startswith("w") and not getattr(args, "copy", False):
+            what = draft_to_mannveer(z, cfg, key, u["email"], cc, subj, html, args, tz, u["full_name"])
+        else:
+            what = send(z, cfg, key, u["email"], subj, html, cc, args, tz, u["full_name"])
+        if what == "sent":
+            strike[uid] = st; changed = True
+    if changed:
+        S.save("strike_log.json", strike)
 
 def writer_deadline(fr):
     if not fr:
@@ -562,8 +609,14 @@ def run_branch(args, cfg, z, office, day, results, att, attd=None, cg=None, DR=N
                  if (cg.get(r["user"]["id"]) or {}).get("deadline")]
         if drows:
             d["deadline_rows"] = sorted(drows, key=lambda x: x["done"] / max(1, x["target"]))
+        since = (dd - timedelta(days=60))
+        d["payment_requests"] = [dict(name=x.get("Deal_Name") or "Deal", id=x["id"], status=x.get("Initial_Payment_Confirmation") or "Not checked yet",
+                                      reason=x.get("Reason_of_loss") if x.get("Reason_of_loss") not in (None, "None", "-None-") else "",
+                                      who=next((r["user"]["full_name"] for r in rs if r["user"]["id"] == (x.get("Counselor_Owner") or {}).get("id")), ""))
+                                 for x in DL.payment_requests(z, cfg, office, since) if (x.get("Counselor_Owner") or {}).get("id") in ids]
         df = branch_final(cfg, rs, DR, m["first"])
         if df:
+            df["requests"] = d["payment_requests"]      # the same list the branch manager gets in the 💳 section
             df["guide"] = branch_guide(df, d.get("deadline_rows"), rs, m["first"])
             d["deadline_final"] = df
         d["zero_retained"] = [{"name": r["user"]["full_name"], "leads_assigned": len(r["f"]["leads_in"]), "leads_created": len(r["f"]["leads_new"]),
@@ -617,6 +670,10 @@ def run_reminder(args, cfg, z):
     if not args.dry and not getattr(args, 'copy', False):
         keep = sorted(log)[-14:]
         S.save("three_pm_log.json", {k: log[k] for k in keep})
+    try:
+        send_carried_results(args, cfg, z, office, users, S.load("strike_log.json", {}))
+    except Exception as e:
+        print("::warning::Carried target results skipped:", str(e)[:200])
 
 # ------------------------------------------------------------------ 7 AM PREVIEW
 def run_preview(args, cfg, z):
@@ -642,7 +699,7 @@ def run_preview(args, cfg, z):
         st, status, lab, note = R.decide(cfg, uid, day, json.loads(json.dumps(strike.get(uid))) if strike.get(uid) else None, misses, present)
         fr = (DR.get(uid) or {}).get("final")
         if fr and present:
-            status, lab, note = deadline_warning(cfg, uid, day, st, status, lab, note, fr)
+            status, lab, note = deadline_warning(cfg, uid, day, st, status, lab, note, fr, old)
         its = [{"name": m["name"], "detail": m["detail"], "module": m["module"], "id": m["id"]} for m in misses]
         if fr and fr.get("warning"):
             its.insert(0, {"name": f'Retainment target {fr["deadline_label"]} not achieved', "detail": f'{fr["done"]} of {fr["target"]} retained',

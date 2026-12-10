@@ -229,6 +229,9 @@ The Claude.ai project must hold the same text as this repo: `docs/RUNBOOK.md` �
   deadline**, `deadline_warned` in strike_log; switch `rules.deadline_miss_warning`). New targets are announced with a day-by-day track.
   Branch manager gets the result scoreboard, payments to confirm, call-in list + meeting steps and a focus guide; boss gets the result
   and "branch managers behind target – problem and solution". Sunday deadlines (20 Dec) show their result in the Monday email.
+  Same day, Mannveer: **one warning per day** (a missed target does not add a second level when the daily rules already raised it),
+  no warning pause active any more, absent people get a separate "Retainment Target Result" email once they check in, and branch
+  managers get a daily 💳 list of deals with Initial Payment Request ticked but not confirmed (to send to accounts).
 - 2026-12-10 (afternoon) – **Targets moved to the dashboard Targets tab** (Supabase `targets`, `branches.monthly_target`;
   `worker/src/targets.py`). Deadline targets now have their own start/deadline dates per person (any month); boss
   report lists who missed each deadline. Kiro (`KIRO_API_KEY`) now writes the personal text in Mannveer's voice.

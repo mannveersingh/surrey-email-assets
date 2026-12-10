@@ -65,14 +65,8 @@ def results(z, cfg, office, day, users):
     owner = lambda x: (x.get("Counselor_Owner") or {}).get("id")
     reqs = []
     if fin:
-        since = datetime.combine(date.fromisoformat(min(r["start"] for r in fin)) - timedelta(days=REQUEST_LOOKBACK_DAYS), dtime(0), tz)
-        try:
-            reqs = [x for x in z.coql("select Deal_Name, Counselor_Owner, Initial_Payment_Confirmation, Reason_of_loss, Created_Time "
-                                      f"from Deals where (Initial_Payment_Request = true and Created_Time >= '{D.iso(since)}')")
-                    if x.get("Initial_Payment_Confirmation") != "Yes"]
-            print(f"Deadline: {len(reqs)} payment requests waiting for confirmation")
-        except Exception as e:
-            print("Payment requests skipped (query failed):", str(e)[:200])
+        since = date.fromisoformat(min(r["start"] for r in fin)) - timedelta(days=REQUEST_LOOKBACK_DAYS)
+        reqs = payment_requests(z, cfg, office, since)
     out = {u: {"final": None, "next": None} for u in ids}
     now = datetime.now(tz)
     conv_cache = {}
@@ -129,6 +123,24 @@ def results(z, cfg, office, day, users):
                             "final": False, "new": r["start"] > day,
                             "days": [{"d": d.strftime("%a"), "n": d.strftime("%d %b")} for d in days[:12]]}
     return {k: v for k, v in out.items() if v["final"] or v["next"]}
+
+
+_REQ = {}
+
+def payment_requests(z, cfg, office, since):
+    """Deals with Initial Payment Request ticked but Initial_Payment_Confirmation not 'Yes', created on/after `since`
+    (a date). Read-only. Cached per run. [] if the query fails."""
+    tz = ZoneInfo(cfg["offices"][office]["tz"])
+    key = (office, str(since))
+    if key not in _REQ:
+        try:
+            q = ("select Deal_Name, Counselor_Owner, Initial_Payment_Confirmation, Reason_of_loss, Created_Time from Deals where "
+                 f"(Initial_Payment_Request = true and Created_Time >= '{D.iso(datetime.combine(since, dtime(0), tz))}')")
+            _REQ[key] = [x for x in z.coql(q) if x.get("Initial_Payment_Confirmation") != "Yes"]
+            print(f"Payment requests waiting for confirmation: {len(_REQ[key])}")
+        except Exception as e:
+            print("Payment requests skipped (query failed):", str(e)[:200]); _REQ[key] = []
+    return _REQ[key]
 
 
 def apply_warning(cfg, state, fr):

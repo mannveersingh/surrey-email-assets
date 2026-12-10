@@ -155,6 +155,8 @@ def branch_email(d):
                         + f'<p style="margin:6px 0 0;font-size:11.5px;color:{GREY};">Red = missing in Zoho People. Each person with a missing check-in or check-out has been asked for the reason in their own email (unless it was an approved half day). Please make sure they regularize it today.</p>')
     if d.get("deadline_final"):
         body += deadline_final_section(d["deadline_final"], mgr)
+    if d.get("payment_requests"):
+        body += payment_requests_section(d["payment_requests"], mgr)
     if d.get("deadline_rows"):
         D_ = d["deadline_rows"]; lab = D_[0]["deadline_label"]; final = D_[0].get("final")
         rows = ""
@@ -253,17 +255,11 @@ def deadline_final_section(df, manager="Ratika"):
         out += section(alert('<b style="color:' + GREEN + ';font-size:14px;">🏆 Achieved – please congratulate them in front of the team today</b><br>'
                              + "<br>".join(f'🥇 <b>{E(r["name"])}</b> – {r["done"]} of {r["target"]}' + (f' ({r["done"] - r["target"]} above target)' if r["done"] > r["target"] else "") for r in ach)
                              + '<br><span style="color:#374151;">Ask them to share in the morning meeting how they follow up clients until payment – the rest of the team can copy it.</span>', "green"))
-    if df.get("requests"):
-        rq = df["requests"]
-        rws = [{"name": x["name"], "detail": f'{x["who"]} · Accounts: {x.get("status") or "Not checked yet"}' + (f' · {x["reason"]}' if x.get("reason") else ""),
-                "module": "Deals", "id": x["id"], "risk": False} for x in rq]
-        pend = [r for r in rows if r["cat"] == "pending"]
-        lead = (f'<b>{", ".join(E(r["name"]) for r in pend)}</b> will complete the target once these payments are confirmed. ' if pend else "")
-        out += section(h(f"⏳ Payment confirmation pending ({len(rq)}) – confirm with accounts today", AMBER)
-                       + f'<p style="margin:0 0 8px;font-size:13px;">{lead}For these clients the counselor ticked <b>Initial Payment Request</b>, but the '
-                         f'<b>Initial Payment Confirmation</b> is not "Yes" yet. Please check each one with the accounts department today. '
-                         f'Where accounts marked "Payment Not Received" or "Not Clear", ask the counselor for the payment proof.</p>'
-                       + risk_table(("Client", "Counselor · Accounts status"), rws[:10], max(0, len(rws) - 10), compact=True))
+    pend = [r for r in rows if r["cat"] == "pending"]
+    if pend:
+        out += section(alert(f'<b style="color:{AMBER};font-size:14px;">⏳ Payment confirmation pending – nearly there</b><br>'
+                             + "<br>".join(f'<b>{E(r["name"])}</b> – {r["done"]} of {r["target"]}, {r["requests"]} payment(s) waiting for accounts' for r in pend)
+                             + '<br>They complete the target as soon as accounts confirm these payments – see the 💳 list below.', "green"))
     miss = [r for r in rows if r["cat"] == "missed"]
     if miss:
         cards = ""
@@ -290,6 +286,29 @@ def deadline_final_section(df, manager="Ratika"):
         out += section(alert(f'<b style="color:{DEEP};font-size:14px;">🧭 {E(manager)}, how to reach the next target – where to focus</b><br>'
                              + "<br>".join(f"<b>{i}.</b> {x}" for i, x in enumerate(df["guide"], 1))))
     return out
+
+def payment_requests_section(rq, manager="Ratika"):
+    """Branch manager, every day: deals with Initial Payment Request ticked but Initial Payment Confirmation not 'Yes'.
+    rq: [{name, id, who, status, reason}]"""
+    if not rq: return ""
+    tr = ""
+    for i, x in enumerate(rq[:15]):
+        st = E(x.get("status") or "Not checked yet") + (f'<br><span style="color:{RED};">{E(x["reason"])}</span>' if x.get("reason") else "")
+        tr += (f'<tr style="background:{SOFT if i % 2 else "#fff"};"><td style="padding:8px;border-bottom:1px solid {LINE};font-weight:600;">{E(x["name"])}</td>'
+               f'<td style="padding:8px 4px;border-bottom:1px solid {LINE};">{E(x.get("who") or "")}</td>'
+               f'<td style="padding:8px 4px;border-bottom:1px solid {LINE};font-size:11px;color:{AMBER};font-weight:700;">{st}</td>'
+               f'<td align="right" style="padding:8px;border-bottom:1px solid {LINE};white-space:nowrap;"><a href="{E(url("Deals", x["id"]))}" style="color:{RED};font-weight:700;text-decoration:none;">Open →</a></td></tr>')
+    more = f'<tr><td colspan="4" style="padding:8px;color:{GREY};font-size:12px;">+ {len(rq) - 15} more in Zoho CRM</td></tr>' if len(rq) > 15 else ""
+    tbl = (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="tbl tbw" style="font-size:12px;border:1px solid {LINE};border-collapse:separate;border-radius:8px;overflow:hidden;background:#fff;margin-top:10px;">'
+           f'<tr style="{GRAD}color:#fff;"><td style="padding:8px;font-weight:700;">Client (deal)</td><td style="padding:8px 4px;font-weight:700;">Counselor</td>'
+           f'<td style="padding:8px 4px;font-weight:700;">Accounts status</td><td></td></tr>{tr}{more}</table>')
+    return section(f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:2px solid #F3C77A;border-radius:12px;background:#FFF8EC;">'
+                   f'<tr><td class="al" style="padding:14px 16px;{FONT}font-size:13px;line-height:1.7;">'
+                   f'<div style="font-size:15px;font-weight:800;color:{AMBER};">💳 Initial Payment Request ticked – payment NOT confirmed ({len(rq)})</div>'
+                   f'<b>{E(manager)}, please check each of these deals today and send them to the accounts department</b> so they set '
+                   f'<b>Initial Payment Confirmation</b> to <b>Yes</b>. Every confirmed payment counts as a retained client for the counselor and '
+                   f'for the branch target. Where accounts marked "Payment Not Received" or "Not Clear", get the payment proof and reference number '
+                   f'from the counselor and send it to accounts.{tbl}</td></tr></table>')
 
 def boss_deadline_section(blocks):
     """Boss report on the day after a deadline. blocks: [{branch, flag, label, period, team_target, team_done, rows[...], requests[...]}]"""

@@ -92,7 +92,7 @@ relief:                 # one-day relief: report_day -> list of user ids (+ mess
 
 warning_pause:          # NO warning emails/drafts for these users from `from` (report day) until Mannveer removes them.
                         # A serious miss = "SERIOUS MISS – REMINDER", recorded, level stays 0. Runbook 2d.
-  "1126240000018776001": {from: "2026-12-08", name: Indresh Kaur Gill, set: "Mannveer 9 Dec 2026"}
+  # (empty – no pause active since 11 Dec 2026)
 
 rules:
   warning_window_start: "2026-11-20"   # leads/tasks before this = backlog (never warn)
