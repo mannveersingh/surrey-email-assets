@@ -86,6 +86,12 @@ skipped ("outside local window") and nothing was ever sent. Fix (10 Dec 2026):
    sends nothing and shows a **yellow warning** "Started late – outside local window".
 3. Duplicate starts are harmless: the backup checks the Zoho Mail Sent folder + `sent_log.json`; copies are sent once per day.
 
+**Claude usage used up? → "Claude-off mode"** (`supabase/claude_off_mode.sql`). Part A moves the first slot of each
+backup job to **Claude's own time** (7:00 / 9:30 / 3:00 PM IST, 9:30 AM / 3:00 PM / 6:00 PM PT), so staff get their
+emails on time with no Claude at all. Part C switches back automatically on the reset day. **ON since 10 Dec 2026,
+switches back Mon 14 Dec 2026 00:00 UTC** (job `email-claude-back-on`, removes itself). Never leave it on when Claude
+works – both would start at the same minute.
+
 **Live or test?** Repo variable `TEST_MODE` (Settings → Secrets and variables → Actions → Variables).
 Missing or `1` = backup emails go ONLY to mannveer@surreyic.com with "[TEST]". `0` = real staff / managers / bosses.
 Only Mannveer decides this.
@@ -193,12 +199,16 @@ ZohoPeople.attendance.READ, ZohoSign.documents.READ, ZohoMail.messages.CREATE, Z
 | What is counted (calls, overdue, retained…) | `worker/src/data.py` | runbook 3, this file §5 |
 | Send times | workflow `cron:` lines **and** `supabase/email_triggers.sql` (same UTC times) **and** the Claude.ai tasks | this file §3 |
 | Backup live / test | repo variable `TEST_MODE` (0 = live) | – |
+| Claude out of usage → GitHub sends at Claude's times | run `supabase/claude_off_mode.sql` (A + C, set the reset date) | §3b |
 
 The Claude.ai project must hold the same text as this repo: `docs/RUNBOOK.md` → project doc
 `claude/surrey-daily-email-runbook.md`, `worker/src/email_engine.py` → `claude/surrey-email-engine.py`,
 `worker/src/email_engine_extra.py` → `claude/surrey-email-engine-extra.py`. After changing one side, copy it to the other.
 
 ## 10. Change log
+- 2026-12-10 (later) – Claude weekly limit used up until Mon 14 Dec: "Claude-off mode" ON (GitHub sends at Claude's
+  times, auto switch-back 14 Dec). Our own [COPY]/[TEST]/[DRAFT] emails no longer make the backup wait 15 minutes.
+  Supabase sync now also stores converted leads (Zoho hides them in normal queries).
 - 2026-12-10 – Backup made reliable and accurate: on-time start from Supabase pg_cron (GitHub cron was 7–13 h late,
   so the backup never sent anything); late runs show a warning; no double warning levels; Indresh warning pause
   (`warning_pause`); overdue = due before today; retained-client exclusion (4a.1); level 3+ → "[DRAFT – NOT SENT]"

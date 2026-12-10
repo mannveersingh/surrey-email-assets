@@ -70,7 +70,8 @@ def wait_if_claude_busy(z, tz, kind):
     WAITED.add((tz, kind))
     rows = sent_today(z, tz) or []
     now_ms = time.time() * 1000
-    if any(any(k.lower() in m["subject"].lower() for k in MARK[kind]) and now_ms - m["time"] < 20 * 60000 for m in rows):
+    real = [m for m in rows if not re.match(r"^\[(copy|test|draft)", m["subject"], re.I)]   # our own copies are not Claude
+    if any(any(k.lower() in m["subject"].lower() for k in MARK[kind]) and now_ms - m["time"] < 20 * 60000 for m in real):
         print("Claude is still sending – waiting 15 minutes before checking again")
         time.sleep(900)
         SENT_CACHE.pop(tz, None)
