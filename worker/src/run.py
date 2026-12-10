@@ -278,7 +278,7 @@ def run_staff(args, cfg, z):
     log3 = S.load("three_pm_log.json", {}).get(day, {}).get(office)
     occasion = cfg.get("occasions", {}).get(datetime.now(ZoneInfo(tz)).date().isoformat())
     a, b = D.day_window(tz, day)
-    results, wfacts = {}, []
+    results, wfacts, carry_absent = {}, [], {}
     for u in users:
         uid, f = u["id"], facts[u["id"]]
         present = att.get(uid) in ("Present", "Not found", "Unknown")
@@ -286,8 +286,16 @@ def run_staff(args, cfg, z):
         misses = R.serious_misses(cfg, office, day, f, logged, set(o.get("holidays", [])))
         new_state, status, lab, note = R.decide(cfg, uid, day, strike.get(uid), misses, present)
         fr = (DR.get(uid) or {}).get("final")
+        carry = (strike.get(uid) or {}).get("deadline_carry")
+        if not fr and carry and present and carry.get("end", "") >= (datetime.strptime(day, "%Y-%m-%d") - timedelta(days=21)).date().isoformat():
+            fr = carry                    # result of a deadline that ended while this person was absent (runbook 12.8)
+            DR.setdefault(uid, {"final": None, "next": None})["final"] = fr
+            print("Deadline result carried to this email (was absent on result day):", uid)
         if fr and present:
+            new_state.pop("deadline_carry", None)
             status, lab, note = deadline_warning(cfg, uid, day, new_state, status, lab, note, fr)
+        elif fr and not present and fr["cat"] != "achieved":
+            carry_absent[uid] = fr
         pend = [l for l in f["leads"] if l["first_touch"] is None]
         late = [l for l in f["leads"] if l["first_touch"] and a <= l["first_touch"] <= b and (l["first_touch"] - l["created"]).total_seconds() > 86400]
         results[uid] = dict(user=u, f=f, misses=misses, state=new_state, status=status, label=lab, note=note,
@@ -318,7 +326,12 @@ def run_staff(args, cfg, z):
     for uid, r in results.items():
         u, f = r["user"], r["f"]
         if not r["present"]:
-            hist.append({"day": day, "user": u["full_name"], "result": "absent – no email"}); continue
+            print("Absent on report day – no email:", uid)
+            hist.append({"day": day, "user": u["full_name"], "result": "absent – no email"})
+            if uid in carry_absent and not args.dry and not getattr(args, "copy", False) and not cfg["test_mode"]:
+                strike.setdefault(uid, dict(r["state"]))["deadline_carry"] = carry_absent[uid]; changed = True
+                print("Deadline result kept for this person's next email:", uid)
+            continue
         t = texts[uid]
         lvl = r["state"]["level"]
         st = "ok" if r["status"] in ("ok", "relief") and not r["pending"] else ("rem" if r["status"] in ("rem", "new", "relief", "ok") else "warn")
@@ -362,7 +375,7 @@ def run_staff(args, cfg, z):
             d["trend"] = g["trend"]
             d["progress"] = {"my_mtd": g["mtd"], "target": g["target"], "branch": u["branch"].replace("_", " ").title(),
                              **({"my_goal": g["goal"], "need": g["need"], "days_left": g["days_left"], "per_day": g["per_day"]} if g.get("goal") else {})}
-        if not f["retained"] and (g.get("goal") or "otc" not in u["role"].lower()):
+        if not f["retained"] and not fr and (g.get("goal") or "otc" not in u["role"].lower()):
             d["justify"] = {"leads_assigned": len(f["leads_in"]), "leads_created": len(f["leads_new"]), "calls": len(f["made"]),
                             "mtd": g.get("mtd", 0), "goal": g.get("goal", 0), "closest": []}
         sd = dates.get(u["email"]) or {}
@@ -382,6 +395,7 @@ def run_staff(args, cfg, z):
             html = EE.staff_email(d)
         if len(minify(html)) > 56000 and d.get("trend"):
             d.pop("trend"); html = EE.staff_email(d); print("Large email – 6-day chart left out:", uid)
+        print(f"Email size {len(minify(html)) // 1024} KB:", uid)
         prefix = f'⚠️ {r["label"]} – ' if r["status"].startswith("w") else ""
         if fr and fr["cat"] == "achieved" and not prefix:
             prefix = "🏆 Target achieved – "
