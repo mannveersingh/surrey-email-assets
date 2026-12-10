@@ -174,6 +174,8 @@ Retained numbers can rise after a report runs: staff often mark “payment Yes�
 - Zoho's normal Leads query **hides converted leads**. "Leads assigned / created" and the 6-day chart add them back
   (`data.converted_leads`), otherwise a lead assigned and converted the same day is not counted.
 - "Overdue" = due **before today** (local). Tasks due today or later are not overdue.
+- Deals field for "Initial Payment Request" is `Initial_Payment_Request` (boolean). Accounts set `Initial_Payment_Confirmation`
+  (Yes / No / Not Clear) and `Reason_of_loss` (e.g. "Payment Not Received"). Only 'Yes' counts as retained.
 - Staff emails are ~45–52 KB; Zoho rejects ~60 KB. `run_staff` shrinks the lists (and as a last resort drops the
   6-day chart) when an email is too big.
 
@@ -221,6 +223,12 @@ The Claude.ai project must hold the same text as this repo: `docs/RUNBOOK.md` �
 `worker/src/email_engine_extra.py` → `claude/surrey-email-engine-extra.py`. After changing one side, copy it to the other.
 
 ## 10. Change log
+- 2026-12-11 – **Deadline result day (runbook 12.8, `worker/src/deadline.py`)**, asked by Mannveer: on the first email after a
+  deadline every person gets 🏆 achieved / ⏳ payment confirmation pending (Deals `Initial_Payment_Request` ticked, not confirmed –
+  ask accounts + branch manager) / ⚠️ not achieved (strict, why, justification, meet the branch manager, **+1 warning level once per
+  deadline**, `deadline_warned` in strike_log; switch `rules.deadline_miss_warning`). New targets are announced with a day-by-day track.
+  Branch manager gets the result scoreboard, payments to confirm, call-in list + meeting steps and a focus guide; boss gets the result
+  and "branch managers behind target – problem and solution". Sunday deadlines (20 Dec) show their result in the Monday email.
 - 2026-12-10 (afternoon) – **Targets moved to the dashboard Targets tab** (Supabase `targets`, `branches.monthly_target`;
   `worker/src/targets.py`). Deadline targets now have their own start/deadline dates per person (any month); boss
   report lists who missed each deadline. Kiro (`KIRO_API_KEY`) now writes the personal text in Mannveer's voice.
