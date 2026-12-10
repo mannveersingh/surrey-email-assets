@@ -102,6 +102,10 @@ rules:
   # Runbook 4b: a strike ONLY comes from an item in that day's 3 PM reminder still uncleared at 23:59
   three_pm_rule: true
   reminder_hour: 15
+  # Runbook 12.8 (Mannveer, 11 Dec 2026): a deadline target that is not achieved – even counting deals with
+  # Initial Payment Request ticked and waiting for accounts – adds ONE warning level, once per deadline.
+  # Level 3+ is still never sent to the employee (draft to Mannveer). Set to false to stop these warnings.
+  deadline_miss_warning: true
 
 writer:
   enabled: true             # Kiro writes the personal text when the KIRO_API_KEY secret is set; without it = fixed text

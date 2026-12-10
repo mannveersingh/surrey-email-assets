@@ -17,6 +17,10 @@ For EACH person in the JSON below return:
 - "signoff": ONE short line from Mannveer to this person, ending with " – Mannveer".
   great/steady: appreciation. support: encouragement with a clear ask. strict: an instruction with a deadline
   (e.g. "by 3 PM today").
+DEADLINE TARGET: if "deadline" has "final": true, its "result" decides the tone of that part: "achieved" =
+  congratulate warmly; "pending" = nearly there, ask them to get accounts and the branch manager to confirm the
+  waiting payments; "not_achieved" = firm, no praise for the target, ask for the justification. If "next_target"
+  has "new": true, announce the new target and encourage them – it can be reached.
 HARD RULES: use ONLY numbers that appear in that person's facts (never calculate new numbers or percentages,
 never invent a call target). Never contradict "status". Never promise or threaten salary, bonus, leave or
 anything HR-related. Never mention other staff. Never use the person's surname. Plain simple English (staff are
@@ -54,7 +58,16 @@ def _fallback(f):
     if dl and not dl.get("final") and dl.get("need"):
         s.append(f'You have {dl["done"]} retained so far and need {dl["need"]} more by {dl["deadline_label"]}.')
     elif dl and dl.get("final"):
-        s.append(f'You retained {dl["done"]} of your {dl["target"]} target by {dl["deadline_label"]}.')
+        res = dl.get("result")
+        if res == "achieved":
+            s.append(f'Congratulations – you retained {dl["done"]} against your target of {dl["target"]} by {dl["deadline_label"]}.')
+        elif res == "pending":
+            s.append(f'You retained {dl["done"]} of your {dl["target"]} target by {dl["deadline_label"]} – the payments waiting for confirmation will complete it.')
+        else:
+            s.append(f'You retained {dl["done"]} of your {dl["target"]} target by {dl["deadline_label"]} – the target was not achieved.')
+    nt = f.get("next_target")
+    if nt and nt.get("new"):
+        s.append(f'Your new target is {nt["target"]} retained by {nt["deadline_label"]}' + (f' – about {nt["per_day"]} per day.' if nt.get("per_day") else "."))
     elif f.get("goal"):
         s.append(f'You have {f.get("mtd", 0)} retained this month against your target of {f["goal"]}.')
     intro = (f"{occ}! " if occ else "") + " ".join(s)

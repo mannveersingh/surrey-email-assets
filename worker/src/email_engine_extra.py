@@ -153,6 +153,8 @@ def branch_email(d):
                    f'<td style="padding:7px;border-bottom:1px solid {LINE};font-size:11px;color:{GREY};">{E(r.get("note",""))}</td></tr>')
         body += section(h("🕘 Attendance – check-in and check-out") + f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:12px;border:1px solid {LINE};border-collapse:separate;border-radius:8px;overflow:hidden;"><tr style="{GRAD}color:#fff;"><td style="padding:8px;font-weight:700;">Team member</td><td align="center" style="padding:8px;font-weight:700;">Check-in</td><td align="center" style="padding:8px;font-weight:700;">Check-out</td><td style="padding:8px;font-weight:700;">Note</td></tr>{ar}</table>'
                         + f'<p style="margin:6px 0 0;font-size:11.5px;color:{GREY};">Red = missing in Zoho People. Each person with a missing check-in or check-out has been asked for the reason in their own email (unless it was an approved half day). Please make sure they regularize it today.</p>')
+    if d.get("deadline_final"):
+        body += deadline_final_section(d["deadline_final"], mgr)
     if d.get("deadline_rows"):
         D_ = d["deadline_rows"]; lab = D_[0]["deadline_label"]; final = D_[0].get("final")
         rows = ""
@@ -168,8 +170,11 @@ def branch_email(d):
         tt = sum(x["target"] for x in D_); td = sum(x["done"] for x in D_)
         dl = D_[0].get("days_left", 0)
         head = (f"Final result for {E(lab)}." if final else
+                f"🚀 <b>New target</b> from {E(D_[0].get('start_label', ''))}, set in the dashboard. Every team member has been told their number in today's email. "
+                f"<b>{dl}</b> working day{'s' if dl != 1 else ''} to go. Staff who do not reach their target by {E(lab)} will face management action or a warning."
+                if D_[0].get("new") else
                 f"<b>{dl}</b> working day{'s' if dl != 1 else ''} left. Staff who do not reach their target by {E(lab)} will face management action or a warning.")
-        body += section(h(f"🎯 Retainment targets – by {E(lab)}", RED) +
+        body += section(h(f"{'🚀 New retainment target' if D_[0].get('new') else '🎯 Retainment targets'} – by {E(lab)}", RED) +
                         f'<p style="margin:0 0 10px;font-size:13px;">{head} Team: <b>{td}</b> / <b>{tt}</b> retained.</p>'
                         f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="tbl" style="font-size:12px;border:1px solid {LINE};border-collapse:separate;border-radius:8px;overflow:hidden;">'
                         f'<tr style="{GRAD}color:#fff;"><td style="padding:8px;font-weight:700;">Team member</td><td align="center" style="padding:8px;font-weight:700;">Target</td>'
@@ -203,6 +208,115 @@ def branch_email(d):
     return shell(f"Branch Manager Daily Report – {br}", E(d["date_label"]), body, 680)
 
 ratika_email = branch_email  # backwards compatible name
+
+# ---------------------------------------------------------------- DEADLINE RESULT for branch manager / boss (runbook 12.8)
+def _tile(icon, n, label, col, bg):
+    return (f'<td align="center" class="stt" style="padding:12px 4px;background:{bg};border:1px solid {LINE};border-top:4px solid {col};border-radius:10px;{FONT}">'
+            f'<div style="font-size:22px;line-height:1;">{icon}</div><div class="sn" style="font-size:24px;font-weight:800;color:{col};margin-top:4px;">{n}</div>'
+            f'<div class="sl" style="font-size:11px;color:{GREY};margin-top:2px;line-height:1.3;">{label}</div></td>')
+
+def deadline_scoreboard(df):
+    """3 tiles + team bar. df: {label, team_target, team_done, rows[{cat}]}"""
+    rows = df["rows"]
+    n = lambda c: sum(1 for r in rows if r["cat"] == c)
+    pct = round(100 * df["team_done"] / df["team_target"]) if df["team_target"] else 0
+    col = GREEN if pct >= 100 else (AMBER if pct >= 75 else RED)
+    return (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="6" style="table-layout:fixed;"><tr>'
+            + _tile("🏆", n("achieved"), "Achieved", GREEN, "#F1FAF4") + _tile("⏳", n("pending"), "Payment confirmation pending", AMBER, "#FFF8EC")
+            + _tile("⚠️", n("missed"), "Not achieved", RED, "#FDF2F2") + '</tr></table>'
+            f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 2px;"><tr><td style="background:#EFE3E4;border-radius:7px;height:12px;font-size:0;line-height:0;">'
+            f'<div style="width:{max(2, min(pct, 100))}%;background:{col};height:12px;border-radius:7px;"></div></td></tr></table>'
+            f'<div style="font-size:12.5px;color:#374151;">Team: <b>{df["team_done"]}</b> of <b>{df["team_target"]}</b> retained ({pct}%) · {E(df.get("period", ""))}</div>')
+
+def _result_badge(r):
+    return {"achieved": badge("🏆 ACHIEVED", "ok"), "pending": badge("⏳ CONFIRM PAYMENT", "rem")}.get(r["cat"], badge("NOT ACHIEVED", "w"))
+
+def deadline_final_section(df, manager="Ratika"):
+    """Branch manager: who achieved, whose payment confirmation is pending, who missed (call them in) + focus guide."""
+    rows = df["rows"]
+    tr = ""
+    for i, r in enumerate(rows):
+        bg = "#F1FAF4" if r["cat"] == "achieved" else ("#FFF8EC" if r["cat"] == "pending" else "#FDF2F2")
+        tr += (f'<tr style="background:{bg};"><td style="padding:8px;border-bottom:1px solid {LINE};font-weight:600;">{E(r["name"])}'
+               + (f'<div style="font-size:10px;color:{RED};font-weight:700;">{E(r["warning"])} issued</div>' if r.get("warning") else "") + '</td>'
+               f'<td align="center" style="padding:8px 2px;border-bottom:1px solid {LINE};">{r["target"]}</td>'
+               f'<td align="center" style="padding:8px 2px;border-bottom:1px solid {LINE};font-weight:800;color:{GREEN if r["cat"] == "achieved" else DEEP};">{r["done"]}</td>'
+               f'<td align="center" style="padding:8px 2px;border-bottom:1px solid {LINE};color:{AMBER};font-weight:700;">{r["requests"] or "–"}</td>'
+               f'<td style="padding:8px 4px;border-bottom:1px solid {LINE};">{_result_badge(r)}</td></tr>')
+    table = (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="tbl tbw" style="font-size:12px;border:1px solid {LINE};border-collapse:separate;border-radius:8px;overflow:hidden;margin-top:10px;">'
+             f'<tr style="{GRAD}color:#fff;"><td style="padding:8px;font-weight:700;">Team member</td><td align="center" style="padding:8px 2px;font-weight:700;">Target</td>'
+             f'<td align="center" style="padding:8px 2px;font-weight:700;">Retained</td><td align="center" style="padding:8px 2px;font-weight:700;">Waiting confirm.</td>'
+             f'<td style="padding:8px 4px;font-weight:700;">Result</td></tr>{tr}</table>')
+    out = section(h(f"🏁 {E(df['label'])} retainment target – final result", DEEP) + deadline_scoreboard(df) + table)
+    ach = [r for r in rows if r["cat"] == "achieved"]
+    if ach:
+        out += section(alert('<b style="color:' + GREEN + ';font-size:14px;">🏆 Achieved – please congratulate them in front of the team today</b><br>'
+                             + "<br>".join(f'🥇 <b>{E(r["name"])}</b> – {r["done"]} of {r["target"]}' + (f' ({r["done"] - r["target"]} above target)' if r["done"] > r["target"] else "") for r in ach)
+                             + '<br><span style="color:#374151;">Ask them to share in the morning meeting how they follow up clients until payment – the rest of the team can copy it.</span>', "green"))
+    if df.get("requests"):
+        rq = df["requests"]
+        rws = [{"name": x["name"], "detail": f'{x["who"]} · Accounts: {x.get("status") or "Not checked yet"}' + (f' · {x["reason"]}' if x.get("reason") else ""),
+                "module": "Deals", "id": x["id"], "risk": False} for x in rq]
+        pend = [r for r in rows if r["cat"] == "pending"]
+        lead = (f'<b>{", ".join(E(r["name"]) for r in pend)}</b> will complete the target once these payments are confirmed. ' if pend else "")
+        out += section(h(f"⏳ Payment confirmation pending ({len(rq)}) – confirm with accounts today", AMBER)
+                       + f'<p style="margin:0 0 8px;font-size:13px;">{lead}For these clients the counselor ticked <b>Initial Payment Request</b>, but the '
+                         f'<b>Initial Payment Confirmation</b> is not "Yes" yet. Please check each one with the accounts department today. '
+                         f'Where accounts marked "Payment Not Received" or "Not Clear", ask the counselor for the payment proof.</p>'
+                       + risk_table(("Client", "Counselor · Accounts status"), rws[:10], max(0, len(rws) - 10), compact=True))
+    miss = [r for r in rows if r["cat"] == "missed"]
+    if miss:
+        cards = ""
+        for r in miss:
+            facts = [f'{r["done"]} of {r["target"]} – <b style="color:{RED};">{r["short"]} short</b>',
+                     f'{r["leads"]} leads got · {r["calls"]} calls ({r["calls_per_day"]}/day)',
+                     f'0 retained on {r["zero_days"]} of {r["work_days"]} days']
+            if r.get("conv") is not None:
+                facts.append(f'{r["conv"]}% of leads retained' + (f' (achievers: {r["team_conv"]}%)' if r.get("team_conv") is not None else ""))
+            cards += (f'<tr><td style="padding:9px 10px;border-bottom:1px solid {LINE};{FONT}"><b style="color:{DEEP};">{E(r["name"])}</b>'
+                      + (f' &nbsp;{badge(r["warning"], "w")}' if r.get("warning") else "")
+                      + f'<div style="font-size:12px;color:#374151;margin-top:3px;line-height:1.6;">' + " · ".join(facts) + '</div>'
+                      + (f'<div style="font-size:12px;color:{AMBER};margin-top:2px;"><b>Ask about:</b> {r["ask"]}</div>' if r.get("ask") else "")
+                      + '</td></tr>')
+        out += section(h(f"⚠️ Not achieved ({len(miss)}) – call each of them into your office today", RED)
+                       + f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid {LINE};border-left:5px solid {RED};border-radius:8px;background:#FFF9F9;">{cards}</table>'
+                       + f'<div style="font-size:13px;font-weight:800;color:{DEEP};margin:12px 0 6px;">How to run each meeting</div>'
+                       + numbered(["<b>Call them in one by one today.</b> Each has been asked in their own email for a written justification and to meet you.",
+                                   "<b>Ask why the target was missed and listen first.</b> Go through their clients one by one: lead quality, client objections, documents, price, decision delays, follow-up gaps.",
+                                   "<b>Agree a solution for every problem</b> – e.g. you join the call for a hard client, documents are chased the same day, a senior counselor helps.",
+                                   "<b>Write down a daily plan for the new target</b> with them: their number per day and the named clients they will close this week.",
+                                   "<b>Reply to this email by end of day</b> with each person's reason and the agreed plan."]))
+    if df.get("guide"):
+        out += section(alert(f'<b style="color:{DEEP};font-size:14px;">🧭 {E(manager)}, how to reach the next target – where to focus</b><br>'
+                             + "<br>".join(f"<b>{i}.</b> {x}" for i, x in enumerate(df["guide"], 1))))
+    return out
+
+def boss_deadline_section(blocks):
+    """Boss report on the day after a deadline. blocks: [{branch, flag, label, period, team_target, team_done, rows[...], requests[...]}]"""
+    out = ""
+    for b in blocks:
+        rows = b["rows"]
+        names = lambda c: ", ".join(f'{E(r["name"])} ({r["done"]}/{r["target"]}' + (f', {E(r["warning"])}' if r.get("warning") else "") + ')' for r in rows if r["cat"] == c)
+        lines = []
+        if names("achieved"): lines.append(f'🏆 <b>Achieved:</b> {names("achieved")}')
+        if names("pending"): lines.append(f'⏳ <b>Complete once accounts confirm the payment:</b> {names("pending")}')
+        if names("missed"): lines.append(f'⚠️ <b>Not achieved – warning issued, justification asked, branch manager to meet them today:</b> {names("missed")}')
+        if b.get("requests"): lines.append(f'💳 <b>{len(b["requests"])}</b> payment request(s) are waiting for accounts confirmation.')
+        out += section(h(f'🏁 {b["flag"]} {E(b["branch"])} – {E(b["label"])} retainment target result', DEEP) + deadline_scoreboard(b)
+                       + f'<p style="margin:10px 0 0;font-size:13px;line-height:1.8;">' + "<br>".join(lines) + '</p>')
+    return out
+
+def manager_review_section(items):
+    """Boss report: branches not on target – the problem and the solution. items: [{flag, branch, manager, problems[], solutions[]}]"""
+    if not items: return ""
+    out = ""
+    for it in items:
+        out += (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid {LINE};border-top:4px solid {RED};border-radius:10px;margin-bottom:10px;">'
+                f'<tr><td style="padding:12px 14px;{FONT}font-size:13px;line-height:1.65;">'
+                f'<div style="font-size:15px;font-weight:800;color:{DEEP};">{it["flag"]} {E(it["branch"])} – branch manager {E(it["manager"])}</div>'
+                f'<div style="font-weight:800;color:{RED};margin-top:8px;">Problem</div>' + numbered(it["problems"])
+                + f'<div style="font-weight:800;color:{GREEN};margin-top:4px;">Solution</div>' + numbered(it["solutions"]) + '</td></tr></table>')
+    return section(h("🧑‍💼 Branch managers behind target – problem and solution", RED) + out)
 
 # ---------------------------------------------------------------- 7 AM WARNING PREVIEW (Mannveer only)
 def preview_email(d):

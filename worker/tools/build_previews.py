@@ -60,6 +60,28 @@ staff = {
     time=TIME, tips=["Call Sample Lead 3 and 4 before 12 PM.", "Please contact every lead created or assigned to you within 24 hours."],
     pending=PEND[:3], pending_cap=15, signoff="I expect every one of these done by 3 PM today. – Mannveer"),
 }
+# ---- deadline result day (runbook 12.8): achieved / payment pending / not achieved + the NEW target launch
+DAYS = [{"d": a, "n": b} for a, b in [("Fri", "11 Dec"), ("Sat", "12 Dec"), ("Mon", "14 Dec"), ("Tue", "15 Dec"), ("Wed", "16 Dec"),
+                                       ("Thu", "17 Dec"), ("Fri", "18 Dec"), ("Sat", "19 Dec")]]
+NEWT = {"target": 17, "done": 0, "need": 17, "days_left": 8, "per_day": 3, "deadline_label": "20 December 2026",
+        "start_label": "11 December 2026", "final": False, "new": True, "days": DAYS}
+FR = lambda **k: dict({"target": 17, "done": 18, "short": 0, "cat": "achieved", "requests": [], "start_label": "1 December 2026",
+                       "deadline_label": "10 December 2026", "leads": 64, "calls": 212, "work_days": 9, "zero_days": 2, "conv": 28,
+                       "calls_per_day": 23.6, "team_conv": 26, "team_calls_per_day": 22.1}, **k)
+REQ = [{"name": "Sample Client E", "id": "51", "status": "Not checked yet", "reason": ""},
+       {"name": "Sample Client F", "id": "52", "status": "Not Clear", "reason": "Payment Not Received"}]
+DL_DATE = "Thursday, 10 Dec 2026"
+staff["staff_target_achieved"] = dict(staff["staff_all_clear_birthday"], date_label=DL_DATE, send_date="2026-12-11", birthday=None,
+    deadline_result=FR(), manager_first="Ratika", deadline_target=NEWT,
+    intro="Nothing is pending, and all 8 of your new leads were contacted. Congratulations – you retained 18 against your target of 17 by 10 December 2026. Your new target is 17 retained by 20 December 2026 – about 3 per day.")
+staff["staff_target_pending"] = dict(staff["staff_reminder_justification"], date_label=DL_DATE, send_date="2026-12-11",
+    deadline_result=FR(done=15, short=2, cat="pending", requests=REQ, zero_days=3, conv=23), manager_first="Ratika", deadline_target=NEWT,
+    justify=None, status="ok", status_text="", pending=[], overdue_items=[], kpis=kp(overdue=0, retained=1))
+staff["staff_target_missed"] = dict(staff["staff_warning_strict"], date_label=DL_DATE, send_date="2026-12-11", warning_level=2,
+    status_text="Retainment target for 10 December 2026 not achieved (5 of 17) – WARNING 2.",
+    deadline_result=FR(done=5, short=12, cat="missed", requests=REQ[:1], leads=58, calls=96, zero_days=6, conv=9, calls_per_day=10.7),
+    manager_first="Ratika", deadline_warning="WARNING 2", deadline_target=dict(NEWT, per_day=3), justify=None,
+    signoff="Rohit, reply with your justification and meet Ratika today. – Mannveer")
 for name, d in staff.items():
     open(os.path.join(OUT, name + ".html"), "w").write(EE.staff_email(d))
 
@@ -94,6 +116,22 @@ branch = {"manager_first": "Ratika", "branch": "Ludhiana", "tz_label": "IST", "d
           "actions": ["Retain 12 per day to reach 300 this month.", "Rohit: clear Sample Lead 3 and 4 before 12 PM."], "support": ["Rohit Kumar"]}
 open(os.path.join(OUT, "branch_manager.html"), "w").write(EX.branch_email(branch))
 
+FROW = lambda n, cat, t, dn, w=None, rq=0, **k: dict({"name": n, "cat": cat, "target": t, "done": dn, "short": max(0, t - dn), "requests": rq,
+        "warning": w, "leads": 60, "calls": 190, "calls_per_day": 21.1, "conv": round(100 * dn / 60), "team_conv": 26, "zero_days": 3,
+        "work_days": 9, "ask": ""}, **k)
+final = {"label": "10 December 2026", "period": "1 December 2026 – 10 December 2026", "team_target": 58, "team_done": 43,
+         "rows": [FROW("Rohit Kumar", "missed", 7, 5, "WARNING 2", 1, calls_per_day=10.7, zero_days=6, ask="why so few calls per day; 6 leads still without a call or note"),
+                  FROW("Aman Preet", "missed", 17, 12, "WARNING 1", ask="which clients were close to paying and what stopped them"),
+                  FROW("Simran Kaur", "pending", 17, 15, rq=2), FROW("Neha Sharma", "achieved", 17, 18)],
+         "requests": [dict(REQ[0], who="Simran Kaur"), dict(REQ[1], who="Simran Kaur"), {"name": "Sample Client G", "id": "53", "status": "No", "reason": "", "who": "Rohit Kumar"}],
+         "guide": ["<b>Team number:</b> 58 retained needed by 20 December 2026 in 8 working days = <b>8 per day</b> for the team. Start every morning with a 10-minute huddle.",
+                   "<b>Payments first:</b> 3 clients already have Initial Payment Request ticked – get accounts to confirm them today.",
+                   "<b>Pair people up:</b> let Neha (achieved) sit with the people who missed for one hour this week.",
+                   "<b>Check retained every evening</b> against each person's daily number and help the same day."]}
+newrows = [{"name": n, "target": t, "done": 0, "deadline_label": "20 December 2026", "start_label": "11 December 2026", "days_left": 8,
+            "per_day": -(-t // 8), "new": True} for n, t in [("Rohit Kumar", 10), ("Aman Preet", 17), ("Simran Kaur", 17), ("Neha Sharma", 17)]]
+open(os.path.join(OUT, "branch_manager_deadline_result.html"), "w").write(EX.branch_email(dict(branch, date_label=DL_DATE, deadline_final=final, deadline_rows=newrows)))
+
 brow = lambda n, st: {"name": n, "role": "Counselor", "leads_in": 8, "calls": 24, "overdue": 1, "converted": 1, "crm_time": "10:05–5:58", "status": st}
 boss = {"date_label": DATE, "month_label": "December 2026",
         "kpis": {"leads_assigned": 92, "calls": 280, "converted": 11, "retained": 9, "warnings": 1},
@@ -108,6 +146,15 @@ boss = {"date_label": DATE, "month_label": "December 2026",
         "india": [brow("Neha Sharma", "top"), brow("Aman Preet", "rem"), brow("Rohit Kumar", "w1")],
         "canada": [brow("Sample Canada", "ok")], "insights": ["280 calls and 9 clients retained today."], "repeat": []}
 open(os.path.join(OUT, "boss_report.html"), "w").write(EE.boss_email(boss))
+boss_dl = dict(boss, date_label="Friday, 11 Dec 2026", deadline_blocks=[dict(final, branch="Ludhiana", flag="🇮🇳")],
+               manager_review=[{"flag": "🇮🇳", "branch": "Ludhiana", "manager": "Ratika",
+                                "problems": ["Behind the monthly pace: <b>38 of 300</b> retained (13%) – needs <b>12 per working day</b> from now.",
+                                             "<b>2 of 4</b> people missed the 10 December 2026 target (team 43 of 58): Rohit Kumar 5/7, Aman Preet 12/17.",
+                                             "<b>7</b> leads in the branch still have no call or note."],
+                                "solutions": ["Ratika holds a 10-minute target huddle every morning.",
+                                              "Ratika meets Rohit, Aman one by one today and reports back to Mannveer.",
+                                              "Accounts to confirm the 3 payments already requested by counselors."]}])
+open(os.path.join(OUT, "boss_report_deadline_result.html"), "w").write(EE.boss_email(boss_dl))
 
 prev = {"date_label": DATE, "send_label": "~9:44 AM IST",
         "warn": [{"name": "Rohit Kumar", "branch": "Ludhiana", "from": "REMINDER", "to": "WARNING 1",

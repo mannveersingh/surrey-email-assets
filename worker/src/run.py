@@ -17,7 +17,7 @@ import yaml
 sys.path.insert(0, os.path.dirname(__file__))
 import email_engine as EE, email_engine_extra as EX
 from zoho import Zoho
-import data as D, rules as R, state as S, writer as W, targets as T
+import data as D, rules as R, state as S, writer as W, targets as T, deadline as DL
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "out")
 
@@ -272,6 +272,7 @@ def run_staff(args, cfg, z):
         cg = charts_and_goals(z, cfg, office, day, users)
     except Exception as e:
         print("Charts skipped:", e); cg = {}
+    DR = deadline_results(z, cfg, office, day, users, cg)
     sign = D.sign_times(z, cfg, office, day, users)
     strike = S.load("strike_log.json", {})
     log3 = S.load("three_pm_log.json", {}).get(day, {}).get(office)
@@ -284,6 +285,9 @@ def run_staff(args, cfg, z):
         logged = set(log3[uid]) if log3 and uid in log3 else None    # not logged -> rebuild (runbook 4b)
         misses = R.serious_misses(cfg, office, day, f, logged, set(o.get("holidays", [])))
         new_state, status, lab, note = R.decide(cfg, uid, day, strike.get(uid), misses, present)
+        fr = (DR.get(uid) or {}).get("final")
+        if fr and present:
+            status, lab, note = deadline_warning(cfg, uid, day, new_state, status, lab, note, fr)
         pend = [l for l in f["leads"] if l["first_touch"] is None]
         late = [l for l in f["leads"] if l["first_touch"] and a <= l["first_touch"] <= b and (l["first_touch"] - l["created"]).total_seconds() > 86400]
         results[uid] = dict(user=u, f=f, misses=misses, state=new_state, status=status, label=lab, note=note,
@@ -304,7 +308,9 @@ def run_staff(args, cfg, z):
                                                  "grace": status == "new"}),
                            "clean_days": new_state.get("clean_days", 0),
                            "zero_calls": sum(1 for c in f["made"] if not re.search(r"[1-9]", str(c.get("Call_Duration") or ""))),
-                           "deadline": (cg.get(uid) or {}).get("deadline"), "mtd": (cg.get(uid) or {}).get("mtd", 0),
+                           "deadline": writer_deadline(fr) or (cg.get(uid) or {}).get("deadline"),
+                           "next_target": {k: v for k, v in ((DR.get(uid) or {}).get("next") or {}).items() if k in ("target", "deadline_label", "per_day", "days_left", "new")} or None,
+                           "mtd": (cg.get(uid) or {}).get("mtd", 0),
                            "goal": (cg.get(uid) or {}).get("goal")})   # no client / lead names are sent to the AI
     texts = W.write(cfg, wfacts)
     hist = S.load("strike_history.json", [])
@@ -347,6 +353,11 @@ def run_staff(args, cfg, z):
         g = cg.get(uid) or {}
         if g.get("deadline"):
             d["deadline_target"] = g["deadline"]
+        fr = (DR.get(uid) or {}).get("final")
+        if fr:
+            d["deadline_result"] = fr
+            d["manager_first"] = cfg["branch_managers"][u["branch"]]["first"]
+            d["deadline_warning"] = fr.get("warning")
         if g:
             d["trend"] = g["trend"]
             d["progress"] = {"my_mtd": g["mtd"], "target": g["target"], "branch": u["branch"].replace("_", " ").title(),
@@ -372,6 +383,8 @@ def run_staff(args, cfg, z):
         if len(minify(html)) > 56000 and d.get("trend"):
             d.pop("trend"); html = EE.staff_email(d); print("Large email – 6-day chart left out:", uid)
         prefix = f'⚠️ {r["label"]} – ' if r["status"].startswith("w") else ""
+        if fr and fr["cat"] == "achieved" and not prefix:
+            prefix = "🏆 Target achieved – "
         cc = cfg["ludhiana_staff_cc"] if u["branch"] == "ludhiana" else None
         subj = f'{prefix}Daily CRM Report – {u["full_name"]} – {label(day)}'
         if lvl >= 3 and r["status"].startswith("w") and not getattr(args, "copy", False):
@@ -385,10 +398,98 @@ def run_staff(args, cfg, z):
             hist.append({"day": day, "user": u["full_name"], "result": r["label"], "misses": [m["id"] for m in r["misses"]]})
     if changed:
         S.save("strike_log.json", strike); S.save("strike_history.json", hist[-3000:])
-    run_branch(args, cfg, z, office, day, results, att, attd, cg)
+    run_branch(args, cfg, z, office, day, results, att, attd, cg, DR)
 
-def run_branch(args, cfg, z, office, day, results, att, attd=None, cg=None):
-    attd = attd or {}; cg = cg or {}
+# ------------------------------------------------------------------ DEADLINE TARGETS (runbook 12.8)
+def deadline_results(z, cfg, office, day, users, cg=None):
+    """Result of a deadline that just ended + the running / new deadline target, per person (deadline.py).
+    The running target replaces the one in charts_and_goals so the result day can also announce the new target."""
+    try:
+        DR = DL.results(z, cfg, office, day, users)
+    except Exception as e:
+        print("::warning::Deadline results skipped (query failed):", str(e)[:200]); return {}
+    for uid, g in (cg or {}).items():
+        g["deadline"] = (DR.get(uid) or {}).get("next")
+    for uid, v in DR.items():
+        if v.get("final"):
+            fr = v["final"]
+            print(f'Deadline {fr["end"]}: {uid} {fr["done"]}/{fr["target"]} {fr["cat"]} (waiting confirmation {len(fr["requests"])})')
+    return DR
+
+def deadline_warning(cfg, uid, day, state, status, lab, note, fr):
+    """A missed deadline target adds one warning level (Mannveer, 11 Dec 2026). Not for grace / paused people."""
+    if fr["cat"] != "missed" or status in ("absent", "new") or R.paused(cfg, uid, day):
+        return status, lab, note
+    lvl = DL.apply_warning(cfg, state, fr)
+    if lvl is None:
+        return status, lab, note
+    fr["warning"] = R.LEVEL_TXT[lvl]
+    why = f'Retainment target for {fr["deadline_label"]} not achieved ({fr["done"]} of {fr["target"]}) – {R.LEVEL_TXT[lvl]}.'
+    return f"w{lvl}", R.LEVEL_TXT[lvl], why + (" " + note if note and status.startswith("w") else "")
+
+def writer_deadline(fr):
+    if not fr:
+        return None
+    return {"final": True, "result": {"missed": "not_achieved"}.get(fr["cat"], fr["cat"]), "done": fr["done"], "target": fr["target"],
+            "deadline_label": fr["deadline_label"], "waiting_confirmation": len(fr["requests"])}
+
+def branch_final(cfg, rs, DR, manager, pend_by_uid=None):
+    """Data for the branch manager 'final result' section (email_engine_extra.deadline_final_section)."""
+    rows, reqs = [], []
+    for r in rs:
+        fr = (DR.get(r["user"]["id"]) or {}).get("final")
+        if not fr:
+            continue
+        ask = []
+        if fr.get("team_calls_per_day") is not None and fr["calls_per_day"] < fr["team_calls_per_day"]:
+            ask.append("why so few calls per day")
+        if fr.get("zero_days") and fr["zero_days"] >= max(1, fr["work_days"] // 2):
+            ask.append("which clients were close to paying and what stopped them")
+        if fr.get("conv") is not None and fr.get("team_conv") is not None and fr["conv"] < fr["team_conv"]:
+            ask.append("how leads are followed up after the first call")
+        if r["pending"]:
+            ask.append(f'{len(r["pending"])} leads still without a call or note')
+        if fr["requests"]:
+            ask.append(f'{len(fr["requests"])} payment request(s) waiting for accounts')
+        rows.append({"name": r["user"]["full_name"], **{k: fr[k] for k in ("target", "done", "short", "cat", "leads", "calls", "calls_per_day",
+                     "conv", "team_conv", "zero_days", "work_days")}, "requests": len(fr["requests"]), "warning": fr.get("warning"),
+                     "ask": "; ".join(ask[:3])})
+        reqs += [dict(x, who=r["user"]["full_name"]) for x in fr["requests"]]
+    if not rows:
+        return None
+    one = next(v["final"] for v in DR.values() if v.get("final"))
+    order = {"missed": 0, "pending": 1, "achieved": 2}
+    rows.sort(key=lambda x: (order[x["cat"]], x["done"] / max(1, x["target"])))
+    return {"label": one["deadline_label"], "period": f'{one["start_label"]} – {one["deadline_label"]}',
+            "team_target": sum(x["target"] for x in rows), "team_done": sum(x["done"] for x in rows), "rows": rows, "requests": reqs}
+
+def branch_guide(df, nxt_rows, results_br, manager):
+    """'How to reach the next target' for the branch manager – built only from this run's numbers."""
+    g = []
+    if nxt_rows:
+        tt = sum(x["target"] for x in nxt_rows); dn = sum(x["done"] for x in nxt_rows)
+        dl = nxt_rows[0].get("days_left", 0); lab = nxt_rows[0]["deadline_label"]
+        per = math.ceil(max(0, tt - dn) / dl) if dl else max(0, tt - dn)
+        g.append(f"<b>Team number:</b> {tt - dn} retained needed by {lab} in {dl} working days = <b>{per} per day</b> for the team. "
+                 f"Start every morning with a 10-minute huddle: each person says their number for the day and the clients they will close.")
+    if df and df.get("requests"):
+        g.append(f"<b>Payments first:</b> {len(df['requests'])} clients already have Initial Payment Request ticked – get accounts to confirm them today. "
+                 f"This is the fastest way to add retained clients.")
+    ach = [r["name"].split()[0] for r in (df or {}).get("rows", []) if r["cat"] == "achieved"]
+    miss = [r for r in (df or {}).get("rows", []) if r["cat"] == "missed"]
+    if ach and miss:
+        g.append(f"<b>Pair people up:</b> let {', '.join(ach[:3])} (achieved) sit with the people who missed for one hour this week and show how they follow up clients until payment.")
+    pend = sum(len(r["pending"]) for r in results_br)
+    if pend:
+        g.append(f"<b>No lead left behind:</b> the team has {pend} leads with no call or note – make sure every one is called before 1 PM today.")
+    zero = [r for r in miss if r["zero_days"] >= max(1, r["work_days"] // 2)]
+    if zero:
+        g.append(f"<b>Daily check at 5 PM:</b> ask who has retained 0 today – {', '.join(r['name'].split()[0] for r in zero[:4])} had most days with 0 retained in the last target.")
+    g.append("<b>Check retained every evening</b> against each person's daily number and help the same day when someone is behind – do not wait for the deadline.")
+    return g
+
+def run_branch(args, cfg, z, office, day, results, att, attd=None, cg=None, DR=None):
+    attd = attd or {}; cg = cg or {}; DR = DR or {}
     o = cfg["offices"][office]
     dd = datetime.strptime(day, "%Y-%m-%d").date()
     first = dd.replace(day=1)
@@ -441,6 +542,10 @@ def run_branch(args, cfg, z, office, day, results, att, attd=None, cg=None):
                  if (cg.get(r["user"]["id"]) or {}).get("deadline")]
         if drows:
             d["deadline_rows"] = sorted(drows, key=lambda x: x["done"] / max(1, x["target"]))
+        df = branch_final(cfg, rs, DR, m["first"])
+        if df:
+            df["guide"] = branch_guide(df, d.get("deadline_rows"), rs, m["first"])
+            d["deadline_final"] = df
         d["zero_retained"] = [{"name": r["user"]["full_name"], "leads_assigned": len(r["f"]["leads_in"]), "leads_created": len(r["f"]["leads_new"]),
                                "calls": len(r["f"]["made"]), "mtd": sum(1 for x in mine if x["Counselor_Owner"]["id"] == r["user"]["id"])}
                               for r in rs if r["present"] and not r["f"]["retained"]
@@ -506,14 +611,22 @@ def run_preview(args, cfg, z):
     facts = D.collect(z, cfg, office, day, users)
     strike = S.load("strike_log.json", {})
     log3 = S.load("three_pm_log.json", {}).get(day, {}).get(office)
+    DR = deadline_results(z, cfg, office, day, users)
     warn, rem, other = [], [], []
     for u in users:
         uid = u["id"]
         logged = set(log3[uid]) if log3 and uid in log3 else None    # not logged -> rebuild (runbook 4b)
         misses = R.serious_misses(cfg, office, day, facts[uid], logged, set(o.get("holidays", [])))
         old = (strike.get(uid) or {}).get("level", 0)
-        st, status, lab, note = R.decide(cfg, uid, day, strike.get(uid), misses, att.get(uid) in ("Present", "Not found", "Unknown"))
+        present = att.get(uid) in ("Present", "Not found", "Unknown")
+        st, status, lab, note = R.decide(cfg, uid, day, json.loads(json.dumps(strike.get(uid))) if strike.get(uid) else None, misses, present)
+        fr = (DR.get(uid) or {}).get("final")
+        if fr and present:
+            status, lab, note = deadline_warning(cfg, uid, day, st, status, lab, note, fr)
         its = [{"name": m["name"], "detail": m["detail"], "module": m["module"], "id": m["id"]} for m in misses]
+        if fr and fr.get("warning"):
+            its.insert(0, {"name": f'Retainment target {fr["deadline_label"]} not achieved', "detail": f'{fr["done"]} of {fr["target"]} retained',
+                           "module": "Deals", "id": ""})
         br = u["branch"].replace("_", " ").title()
         if status.startswith("w"):
             warn.append({"name": u["full_name"], "branch": br, "from": R.LEVEL_TXT.get(old, str(old)), "to": lab, "items": its})
@@ -546,8 +659,37 @@ def deadline_decisions(cfg, dd, deals, rows_by_office):
             if done < r["target"]:
                 miss.append(f"{names.get(r['staff_id'], r['staff_id'])} {done}/{r['target']}")
         out.append(f"Everyone reached the {lab} retainment target." if not miss else
-                   f"Did not reach the {lab} retainment target – management action / warning (Mannveer decides): " + ", ".join(miss) + ".")
+                   f"Did not reach the {lab} retainment target (result per branch below – payment requests waiting for accounts are not counted yet): " + ", ".join(miss) + ".")
     return out
+
+def manager_review(name, flag, m, mtd, pct, need, pace, df, brs, rows):
+    """Boss report: a branch that is behind its monthly pace or missed a deadline target -> problem + solution."""
+    miss = [r for r in (df or {}).get("rows", []) if r["cat"] == "missed"]
+    if pace and not miss:
+        return None
+    mgr = m["first"]
+    pend = sum(len(p["pending"]) for p in brs)
+    present = [r for r in rows if r["status"] != "absent"]
+    zero = sum(1 for r in present if not r["retained"])
+    prob, sol = [], []
+    if not pace:
+        prob.append(f"Behind the monthly pace: <b>{mtd} of {m['target']}</b> retained ({pct}%) – needs <b>{need} per working day</b> from now.")
+    if miss:
+        prob.append(f"<b>{len(miss)} of {len(df['rows'])}</b> people missed the {df['label']} target (team {df['team_done']} of {df['team_target']}): "
+                    + ", ".join(f"{r['name']} {r['done']}/{r['target']}" for r in miss) + ".")
+    if present:
+        prob.append(f"Today <b>{zero} of {len(present)}</b> people present retained no client.")
+    if pend:
+        prob.append(f"<b>{pend}</b> leads in the branch still have no call or note.")
+    sol.append(f"{mgr} holds a 10-minute target huddle every morning: each person's number for the day and the clients they will close.")
+    if miss:
+        sol.append(f"{mgr} meets {', '.join(r['name'].split()[0] for r in miss)} one by one today – reason, problems, solution and a written daily plan – and reports back to Mannveer.")
+    if df and df.get("requests"):
+        sol.append(f"Accounts to confirm the {len(df['requests'])} payments already requested by counselors – the fastest retained clients.")
+    if pend:
+        sol.append(f"Every uncontacted lead called before 1 PM; {mgr} checks it at 1 PM.")
+    sol.append(f"{mgr} checks retained against each person's daily number every evening and helps the same day.")
+    return {"flag": flag, "branch": name, "manager": mgr, "problems": prob, "solutions": sol}
 
 def run_boss(args, cfg, z):
     """Same-day report for Boota Sir and Gurjot Sir (sent ~6 PM PT = next morning IST)."""
@@ -563,7 +705,7 @@ def run_boss(args, cfg, z):
     lo = T.earliest_start(cfg, day, first.isoformat())
     deals_all = z.coql(f"select Counselor_Owner, Date_Confirmation from Deals where (Date_Confirmation between '{lo}' and '{day}' and Initial_Payment_Confirmation = 'Yes')")
     deals = [x for x in deals_all if x["Date_Confirmation"] >= first.isoformat()]     # this month only (targets)
-    out, targets, offices = {}, [], []
+    out, targets, offices, dblocks, review = {}, [], [], [], []
     tot = dict(leads=0, calls=0, conv=0, ret=0, warn=0)
     for office in ("india", "canada"):
         o = cfg["offices"][office]
@@ -583,6 +725,14 @@ def run_boss(args, cfg, z):
                          "crm_time": span, "status": stt, "branch": u["branch"], "id": u["id"], "retained": len(f["retained"])})
             tot["leads"] += len(f["leads_in"]); tot["calls"] += len(f["made"]); tot["conv"] += len(f["deals"]); tot["ret"] += len(f["retained"])
         out[office] = rows
+        # deadline result (first working day after a deadline): who achieved / payment pending / missed
+        rd = D.report_day(cfg, office, today=datetime.combine(dd, dtime(12), ZoneInfo(o["tz"])))
+        DRb = deadline_results(z, cfg, office, rd, users)
+        for uid, v in DRb.items():
+            fr = v.get("final")
+            if fr and fr["cat"] == "missed" and f'{fr["start"]}..{fr["end"]}' in ((strike.get(uid) or {}).get("deadline_warned") or []):
+                fr["warning"] = R.LEVEL_TXT[(strike.get(uid) or {}).get("level", 0)]
+        pseudo = [{"user": u, "pending": [l for l in facts[u["id"]]["leads"] if l["first_touch"] is None]} for u in users]
         for br in sorted({r["branch"] for r in rows}):
             m = cfg["branch_managers"][br]
             ids = {r["id"] for r in rows if r["branch"] == br}
@@ -601,6 +751,13 @@ def run_boss(args, cfg, z):
             offices.append({"flag": targets[-1]["flag"], "name": name, "verdict": "STABLE" if pace else ("WATCH" if pct >= 50 else "HIGH PRIORITY"),
                             "rows": [("Retained this month", f"{mtd} / {m['target']}"), ("Needed per day", need),
                                      ("Team members", len(ids))]})
+            brs = [p for p in pseudo if p["user"]["branch"] == br]
+            df = branch_final(cfg, brs, DRb, m["first"])
+            if df:
+                dblocks.append(dict(df, branch=name, flag=targets[-1]["flag"]))
+            item = manager_review(name, targets[-1]["flag"], m, mtd, pct, need, pace, df, brs, [r for r in rows if r["branch"] == br])
+            if item:
+                review.append(item)
     # Warnings issued = warning emails really sent in the last 24 h (Claude or backup), from the Zoho Mail Sent folder.
     try:
         import time
@@ -613,6 +770,7 @@ def run_boss(args, cfg, z):
     d = {"date_label": label(day), "month_label": dd.strftime("%B %Y"),
          "kpis": {"leads_assigned": tot["leads"], "calls": tot["calls"], "converted": tot["conv"], "retained": tot["ret"], "warnings": tot["warn"]},
          "decisions": [f"{focus['name']} is furthest from target ({focus['mtd']}/{focus['target']}) – needs {focus['needed_per_day']} retained per day."] + deadline_decisions(cfg, dd, deals_all, out),
+         "deadline_blocks": dblocks, "manager_review": review,
          "targets": targets, "offices": offices,
          "focus_text": f"<b>{focus['name']}</b> needs the most focus this month.",
          "india": out["india"], "canada": out["canada"],

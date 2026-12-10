@@ -44,6 +44,14 @@ CSS = """<style>
  .tbw td{padding:5px 2px!important;font-size:9px!important}
  .tbw span{font-size:7.5px!important;padding:2px 3px!important}
  .tbw .nw{white-space:normal!important;font-size:9px!important;padding:0!important}
+ .medal{width:64px!important;height:64px!important;line-height:64px!important;font-size:32px!important}
+ .rib{font-size:10px!important;letter-spacing:.5px!important;padding:5px 10px!important}
+ .big{font-size:30px!important}
+ .stt{padding:7px 1px!important}
+ .stt .sn{font-size:15px!important}
+ .stt .sl{font-size:8.5px!important}
+ .trk div{font-size:8px!important}
+ .trk{padding:4px 0!important}
 }
 </style>"""
 
@@ -333,9 +341,159 @@ def trend_chart(t):
             f'<tr style="background:#fff;font-weight:800;"><td style="padding:8px 10px;">6-day total</td><td align="center">{tl}</td><td align="center">{tc}</td><td align="center" style="color:{GREEN};">{tr}</td></tr></table>'
             f'<p style="margin:6px 0 0;font-size:12px;color:{GREY};">From {tl} lead{"s" if tl != 1 else ""} you retained {tr} client{"s" if tr != 1 else ""} = <b>{conv}%</b>. Leads you got = leads assigned to you that day.</p>')
 
+# ---------------------------------------------------------------- DEADLINE RESULT + NEW TARGET (runbook 12.8)
+GOLD, GOLD2 = "#F6C445", "#C98A00"
+
+def _medal(icon, c1, c2, size=84):
+    """Round medal graphic (pure HTML, no image, works when images are blocked)."""
+    return (f'<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:0 auto;"><tr>'
+            f'<td class="medal" align="center" valign="middle" width="{size}" height="{size}" style="width:{size}px;height:{size}px;border-radius:50%;'
+            f'background-color:{c1};background-image:radial-gradient(circle at 35% 30%,#FFFDF3 0%,{c1} 48%,{c2} 100%);'
+            f'border:4px solid #fff;box-shadow:0 0 0 3px {c2};font-size:{size // 2}px;line-height:{size}px;">{icon}</td></tr></table>')
+
+def _ribbon(text, bg):
+    return (f'<div style="margin:12px 0 6px;"><span class="rib" style="display:inline-block;background:{bg};color:#fff;font-size:12px;'
+            f'font-weight:800;letter-spacing:1.5px;padding:6px 16px;border-radius:999px;">{E(text)}</span></div>')
+
+def _bar(done, extra, target, c1, c2="#F59E0B"):
+    """Progress bar: done (c1) + waiting for confirmation (c2) out of the target."""
+    tot = max(target, done + extra, 1)
+    a = round(100 * min(done, tot) / tot); b = round(100 * min(extra, max(0, tot - done)) / tot) if extra else 0
+    c = max(0, 100 - a - b)
+    seg = lambda w, col: f'<td width="{w}%" style="width:{w}%;background:{col};height:14px;font-size:0;line-height:0;">&nbsp;</td>' if w else ""
+    return (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-radius:7px;overflow:hidden;margin:10px 0 4px;table-layout:fixed;"><tr>'
+            f'{seg(a, c1)}{seg(b, c2)}{seg(c, "#EFE3E4")}</tr></table>')
+
+def _stats(items):
+    """Row of number tiles: [(number, label, colour)]."""
+    cells = "".join(f'<td align="center" class="stt" style="padding:10px 3px;background:#fff;border:1px solid {LINE};border-radius:8px;{FONT}">'
+                    f'<div class="sn" style="font-size:20px;font-weight:800;color:{c};">{E(n)}</div>'
+                    f'<div class="sl" style="font-size:10.5px;color:{GREY};margin-top:2px;line-height:1.3;">{l}</div></td>' for n, l, c in items)
+    return f'<table role="presentation" width="100%" cellpadding="0" cellspacing="6" style="table-layout:fixed;margin:8px 0 6px;"><tr>{cells}</tr></table>'
+
+def _deal_rows(reqs):
+    r = ""
+    for i, x in enumerate(reqs[:8]):
+        st = E(x.get("status") or "Not checked yet") + (f' · {E(x["reason"])}' if x.get("reason") else "")
+        r += (f'<tr style="background:{SOFT if i % 2 else "#fff"};"><td style="padding:8px 10px;border-bottom:1px solid {LINE};font-weight:600;">{E(x["name"])}'
+              f'<div style="font-size:11px;font-weight:400;color:{AMBER};margin-top:2px;">Accounts: {st}</div></td>'
+              f'<td align="right" style="padding:8px 10px;border-bottom:1px solid {LINE};white-space:nowrap;"><a href="{CRM_BASE}Deals/{E(x["id"])}" style="color:{RED};font-weight:700;text-decoration:none;">Open →</a></td></tr>')
+    more = f'<tr><td colspan="2" style="padding:8px 10px;color:{GREY};font-size:12px;">+ {len(reqs) - 8} more in Zoho CRM</td></tr>' if len(reqs) > 8 else ""
+    return (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="tbl" style="font-size:13px;border:1px solid {LINE};border-radius:8px;border-collapse:separate;overflow:hidden;background:#fff;text-align:left;">'
+            f'<tr style="{GRAD}color:#fff;"><td style="padding:8px 10px;font-weight:700;">Client – Initial Payment Request ticked, payment not confirmed</td><td></td></tr>{r}{more}</table>')
+
+def deadline_result_block(r, first="", manager="your branch manager", warning=None, pending_leads=0):
+    """The result of a deadline target, in the first email after the deadline.
+    r: {target, done, short, cat: achieved|pending|missed, requests[{name,id,status,reason}], start_label, deadline_label,
+        leads, calls, work_days, zero_days, conv, calls_per_day, team_conv, team_calls_per_day}"""
+    if not r: return ""
+    tg, dn, sh, cat = r["target"], r["done"], r["short"], r["cat"]
+    reqs = r.get("requests") or []
+    period = f'{E(r["start_label"])} – {E(r["deadline_label"])}'
+    big = lambda col: (f'<div style="margin:6px 0 0;"><span class="big" style="font-size:40px;font-weight:800;color:{col};">{dn}</span>'
+                       f'<span style="font-size:18px;color:{GREY};font-weight:700;"> / {tg} retained</span></div>')
+    if cat == "achieved":
+        extra = f' · <b style="color:{GREEN};">{dn - tg} above target</b>' if dn > tg else ""
+        inner = (f'<div style="font-size:20px;letter-spacing:6px;">🎉 ✨ 🎊 ✨ 🎉</div>'
+                 + _medal("🏆", GOLD, GOLD2) + _ribbon("TARGET ACHIEVED", GREEN)
+                 + f'<div class="h1" style="font-size:22px;font-weight:800;color:{DEEP};margin-top:4px;">Congratulations, {E(first)}!</div>'
+                 + big(GREEN) + f'<div style="font-size:12px;color:{GREY};">{period}{extra}</div>'
+                 + f'<div style="font-size:22px;color:{GOLD2};letter-spacing:4px;margin-top:4px;">★★★★★</div>'
+                 + _bar(dn, 0, tg, GREEN)
+                 + f'<p style="margin:10px 0 0;font-size:14px;line-height:1.7;color:#374151;">You reached your retainment target for <b>{E(r["deadline_label"])}</b> – '
+                   f'thank you for this result. You have shown the whole branch that it can be done. Keep the same daily habits '
+                   f'(new leads called the same day, payment follow-ups every day) and the next target will be easy for you.</p>')
+        return (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:14px;border:2px solid #E9C46A;border-radius:14px;'
+                f'background-color:#FFF9E6;background-image:linear-gradient(160deg,#FFF6D8 0%,#FFFFFF 55%,#EAF8EF 100%);">'
+                f'<tr><td align="center" class="al" style="padding:18px 18px 16px;{FONT}">{inner}'
+                f'<p style="margin:8px 0 0;font-size:12px;color:{GREY};"><i>– Mannveer</i></p></td></tr></table>')
+    if cat == "pending":
+        n = len(reqs)
+        inner = (_medal("⏳", "#FCD9A0", AMBER) + _ribbon("ALMOST THERE – PAYMENT CONFIRMATION PENDING", AMBER)
+                 + f'<div class="h1" style="font-size:20px;font-weight:800;color:{DEEP};margin-top:4px;">Well done, {E(first)} – you are nearly there!</div>'
+                 + big(AMBER) + f'<div style="font-size:12px;color:{GREY};">{period} · <b style="color:{AMBER};">{n} waiting for payment confirmation</b></div>'
+                 + _bar(dn, n, tg, GREEN)
+                 + f'<div style="font-size:11px;color:{GREY};text-align:left;">🟩 confirmed &nbsp; 🟧 Initial Payment Request ticked, waiting for accounts</div>'
+                 + f'<p style="margin:10px 0 8px;font-size:14px;line-height:1.7;color:#374151;text-align:left;">You have <b>{dn}</b> confirmed of your <b>{tg}</b>. '
+                   f'For <b>{n}</b> more client{"s" if n != 1 else ""} you ticked <b>Initial Payment Request</b>, but the payment is not confirmed yet. '
+                   f'Once it is confirmed, your target is complete. Do this today:</p>'
+                 + numbered([f"<b>Ask the accounts department to confirm the payment</b> of the client{'s' if n != 1 else ''} below.",
+                             f"<b>Tell {E(manager)} (branch manager)</b> so the confirmation is followed up today.",
+                             "If accounts marked <b>Payment Not Received</b> or <b>Not Clear</b>, send them the payment proof / screenshot and the reference number today."])
+                 + _deal_rows(reqs))
+        return (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:14px;border:2px solid #F3C77A;border-radius:14px;'
+                f'background-color:#FFF8EC;background-image:linear-gradient(160deg,#FFF1DA 0%,#FFFFFF 60%);">'
+                f'<tr><td align="center" class="al" style="padding:18px 18px 16px;{FONT}">{inner}'
+                f'<p style="margin:8px 0 0;font-size:12px;color:{GREY};text-align:left;"><i>– Mannveer</i></p></td></tr></table>')
+    # missed – strict
+    pct = round(100 * dn / tg) if tg else 0
+    why = [f"You retained <b>{dn}</b> client{'s' if dn != 1 else ''} in <b>{r['work_days']}</b> working days – <b>{sh} short</b> of your target of {tg}."]
+    if r.get("zero_days"):
+        why.append(f"On <b>{r['zero_days']}</b> of {r['work_days']} working days, no client was retained at all.")
+    tc = r.get("team_calls_per_day")
+    if tc is not None and r["calls_per_day"] < tc:
+        why.append(f"You made <b>{r['calls_per_day']}</b> calls per working day. Colleagues who achieved the target made <b>{tc}</b>.")
+    else:
+        why.append(f"You made <b>{r['calls']}</b> calls in this period ({r['calls_per_day']} per working day).")
+    if r.get("conv") is not None and r.get("team_conv") is not None and r["conv"] < r["team_conv"]:
+        why.append(f"Only <b>{r['conv']}%</b> of your leads became retained clients – for colleagues who achieved the target it was <b>{r['team_conv']}%</b>. "
+                   f"Your leads are not being followed up all the way to payment.")
+    if pending_leads:
+        why.append(f"<b>{pending_leads}</b> of your leads still have no call or note.")
+    if reqs:
+        why.append(f"<b>{len(reqs)}</b> payment request{'s are' if len(reqs) != 1 else ' is'} still not confirmed by accounts (listed below).")
+    todo = [f"<b>Reply to this email today with your written justification</b>: why the target was not achieved, which clients you expected to close and what stopped them.",
+            f"<b>Meet {E(manager)} (branch manager) in person today</b> and explain everything – your clients who are close to paying, what is blocking each of them and your plan.",
+            "<b>Complete your target as soon as possible.</b> Start today with every client who is close to payment, and call every new lead on the day it arrives."]
+    if reqs:
+        todo.append(f"<b>Ask the accounts department and {E(manager)} to confirm the payment</b> of the client{'s' if len(reqs) != 1 else ''} below.")
+    wline = (f'<div style="margin:10px 0 0;">{badge(warning + " ISSUED", "final" if "FINAL" in warning else "w")}</div>'
+             f'<p style="margin:6px 0 0;font-size:13px;color:{RED};font-weight:700;">As informed before the deadline, a warning has been issued for not achieving this target.</p>'
+             if warning else f'<p style="margin:10px 0 0;font-size:13px;color:{RED};font-weight:700;">This has been reported to management.</p>')
+    inner = (_medal("⚠️", "#FDE2E3", RED, 72) + _ribbon("TARGET NOT ACHIEVED", RED)
+             + f'<div class="h1" style="font-size:19px;font-weight:800;color:{DEEP};margin-top:4px;">{E(first)}, your target for {E(r["deadline_label"])} was not achieved.</div>'
+             + big(RED) + f'<div style="font-size:12px;color:{GREY};">{period} · <b style="color:{RED};">{sh} short</b> · {pct}%</div>'
+             + _bar(dn, len(reqs), tg, RED) + wline
+             + f'<div style="text-align:left;margin-top:14px;"><div style="font-size:15px;font-weight:800;color:{DEEP};">📉 Why you did not reach it</div>'
+             + _stats([(r["leads"], "Leads you got", DEEP), (r["calls"], "Calls made", DEEP), (dn, "Retained", RED),
+                       (f'{r["zero_days"]}/{r["work_days"]}', "Days with 0 retained", RED)])
+             + numbered(why)
+             + f'<div style="font-size:15px;font-weight:800;color:{DEEP};margin-top:6px;">✅ What you must do today</div>' + numbered(todo)
+             + (_deal_rows(reqs) if reqs else "") + '</div>')
+    return (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:14px;border:2px solid {RED};border-radius:14px;'
+            f'background-color:#FDF2F2;background-image:linear-gradient(170deg,#FCE4E6 0%,#FFFFFF 45%);">'
+            f'<tr><td align="center" class="al" style="padding:18px 18px 16px;{FONT}">{inner}'
+            f'<p style="margin:8px 0 0;font-size:12px;color:{GREY};text-align:left;"><i>– Mannveer</i></p></td></tr></table>')
+
+def day_track(days, per_day):
+    """Graphic: one tile per working day up to the deadline with the daily number to retain."""
+    if not days: return ""
+    cells = "".join(f'<td align="center" class="trk" style="padding:6px 1px;background:{"#FDE7E9" if i == 0 else "#fff"};border:1px solid {LINE};border-radius:8px;{FONT}">'
+                    f'<div style="font-size:10px;font-weight:800;color:{DEEP};">{E(x["d"])}</div><div style="font-size:9.5px;color:{GREY};">{E(x["n"])}</div>'
+                    f'<div style="font-size:13px;font-weight:800;color:{GREEN};margin-top:2px;">{per_day}</div></td>' for i, x in enumerate(days))
+    flag = f'<td align="center" class="trk" style="padding:6px 1px;{FONT}font-size:20px;">🏁</td>'
+    return (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="3" style="table-layout:fixed;margin:10px 0 2px;"><tr>{cells}{flag}</tr></table>'
+            f'<div style="font-size:11px;color:{GREY};">Green number = clients to retain that day to finish on time.</div>')
+
 def deadline_block(t):
-    """Short deadline target (e.g. 17 retained by 10 Dec). t: {target, done, deadline_label, days_left, need, per_day, final}"""
+    """Short deadline target (e.g. 17 retained by 10 Dec). t: {target, done, deadline_label, days_left, need, per_day, final,
+    new (first email of a new target), days[{d, n}] (working days to the deadline), start_label}"""
     if not t: return ""
+    if t.get("new") and not t.get("final"):
+        tg, dl, pdv = t["target"], t.get("days_left", 0), t.get("per_day", 0)
+        tips = ["<b>Know your number every morning:</b> " + (f"{pdv} retained per day" if pdv else "your daily number") + " – check it before your first call.",
+                "<b>Start with clients closest to payment:</b> follow up every signed agreement and every client waiting to pay, every day.",
+                "<b>Tick Initial Payment Request the same day the client pays</b> and send the payment proof to accounts, so it is confirmed quickly.",
+                "<b>Call every new lead within 1 hour</b> and ask each interested client for a clear decision date."]
+        return (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:14px;border:2px solid {RED};border-radius:14px;background:#fff;">'
+                f'<tr><td class="px" style="{GRAD}padding:14px 18px;border-radius:12px 12px 0 0;{FONT}color:#fff;">'
+                f'<div style="font-size:11px;letter-spacing:2px;font-weight:800;color:#FFD6D8;">🚀 NEW RETAINMENT TARGET</div>'
+                f'<div class="h1" style="font-size:22px;font-weight:800;margin-top:4px;">{tg} clients by {E(t["deadline_label"])}</div>'
+                f'<div style="font-size:12.5px;color:#FFE3E4;margin-top:2px;">From {E(t.get("start_label", ""))} · {dl} working day{"s" if dl != 1 else ""} · about <b style="color:#fff;">{pdv} per day</b></div></td></tr>'
+                f'<tr><td class="al" style="padding:12px 16px 14px;{FONT}">{day_track(t.get("days"), pdv)}'
+                f'<div style="font-size:14px;font-weight:800;color:{DEEP};margin:12px 0 6px;">💡 How to reach it easily</div>{numbered(tips)}'
+                f'<p style="margin:4px 0 0;font-size:13px;font-weight:700;color:{RED};">If this target is not achieved by {E(t["deadline_label"])}, management will take action or issue a warning.</p>'
+                f'<p style="margin:6px 0 0;font-size:12px;color:{GREY};"><i>You can do this. – Mannveer</i></p></td></tr></table>')
     tg, dn = t["target"], t.get("done", 0); need = max(0, tg - dn)
     pct = round(100 * dn / tg) if tg else 0
     hit = need == 0
@@ -421,6 +579,8 @@ def staff_email(d):
         greet = f'Welcome back, <b>{E(d["first_name"])}</b>!'
         intro = f'You were away {E(wb.get("away",""))}. Here is what came in while you were away and where to start.'
     body += section((occasion_box(occ) if occ else "") + f'<p style="margin:0 0 14px;">{greet}</p><p style="margin:0 0 16px;">{intro}</p>{box}'
+                    + deadline_result_block(d.get("deadline_result"), d.get("first_name", ""), d.get("manager_first") or "your branch manager",
+                                            d.get("deadline_warning"), len(d.get("pending") or []))
                     + deadline_block(d.get("deadline_target")))
     if d.get("attendance"):
         body += section(attendance_block(d["attendance"], strict))
@@ -554,6 +714,9 @@ def boss_email(d):
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:{SOFT};border:1px solid {LINE};border-radius:8px;"><tr><td style="padding:12px 14px;font-size:12px;line-height:1.7;">
 <b style="color:{DEEP};">Roles covered in this report</b><br>🇮🇳 <b>India</b> (IST): Counselor · OTC<br>🇨🇦 <b>Canada</b> (PT): Manager Canada Team · Sales Canada Team</td></tr></table>''')
     body += section(alert('<b style="color:'+RED+';font-size:14px;">⚡ Decisions needed today</b><br>' + "<br>".join(f"<b>{i}.</b> {t}" for i,t in enumerate(d["decisions"],1))))
+    if d.get("deadline_blocks") or d.get("manager_review"):
+        import email_engine_extra as EX      # lazy: email_engine_extra imports this file
+        body += EX.boss_deadline_section(d.get("deadline_blocks") or []) + EX.manager_review_section(d.get("manager_review") or [])
     if d.get("targets"):
         body += section(h(f"🏁 Monthly retainment targets – {E(d.get('month_label',''))}") + target_cards(d["targets"], d.get("month_label","")) + (f'<p style="margin:6px 0 0;font-size:12px;color:{GREY};">{d["target_note"]}</p>' if d.get("target_note") else ""))
     body += section(h("🎯 Which office needs more focus") + '<div style="font-size:0;text-align:center;">' + "".join(office_card(o, len(d["offices"])==3) for o in d["offices"]) + f'</div><p style="margin:4px 0 0;font-size:13px;line-height:1.7;">{d["focus_text"]}</p>')
