@@ -103,12 +103,31 @@ at the same minute.
 Missing or `1` = backup emails go ONLY to mannveer@surreyic.com with "[TEST]". `0` = real staff / managers / bosses.
 Only Mannveer decides this.
 
+### 3d. Self-heal and watchdog (no human work – Mannveer, 11 Dec 2026)
+Workflow `.github/workflows/self-heal.yml` + `worker/tools/heal.py`:
+- **Heal** – starts by itself when a *Backup emails* or *Daily copy* run on `main` fails. Temporary problem (network, Zoho,
+  GitHub) → waits 3 min and starts the same job again. Python error in `worker/src` → Kiro proposes a small fix as exact
+  text replacements → safety rules (only `worker/src/*.py` except state.py, max 3 edits / 40 lines, never touches test
+  mode, recipients, sending, Sent-folder / sent-log checks, --dry/--copy/--window, warning levels, grace, pauses, state
+  or Supabase/Zoho writes; never adds shell, eval, env reads, URLs, deletes or silent `pass`) → compile + previews +
+  **live dry run** of the failed job → only then pushed to main ("Self-heal: …" commit) and the job is started again.
+  Login/token errors → email to Mannveer (cannot be healed). Every heal emails a short report ONLY to Mannveer.
+  Limits per day: 2 re-runs per job, 1 fix try per error, 3 fixes (`worker_state` → `heal_log.json`).
+- **Watchdog** – hourly from Supabase pg_cron (`email-watchdog`, `20 * * * *`; GitHub schedule every 3 h as fallback):
+  a send slot (preview 7:00, India 9:30 / 3 PM IST, Canada 9:30 / 3 PM PT, boss 6 PM PT) passed 40+ minutes ago, its
+  window is still open and there is no successful run → it starts the job (max 2 per job per day). It also re-enables
+  all three workflows every hour (GitHub switches off workflows after 60 days without commits) and emails Mannveer once a
+  day if Supabase gets 401/403/404 from GitHub (token expired).
+- Every workflow run now has a name = its job (`run-name`), e.g. `india-staff`, `schedule 0 5 * * 1-6`, `copy boss timed=true`.
+- Kiro never gets a secret: the fix step has only `KIRO_API_KEY`, checkout has no git token, and nothing it writes is printed.
+
 ### 3c. Is the backup really working? (a green tick is NOT proof)
 - Actions → *Backup emails* → open a run → step "Send missing emails". Lines mean:
   `SENT:` sent now · `Claude already sent it today, skip` = fine, Claude did it · `::warning::Started late` = this
   run came too late and sent nothing · `DRY:` test build only.
 - Supabase: `select * from email_trigger_status;` → 204 = GitHub accepted the on-time start; 401 = token expired.
-- Supabase: `select jobname, schedule, active from cron.job where jobname like 'email-%';` → 14 jobs.
+- Supabase: `select jobname, schedule, active from cron.job where jobname like 'email-%';` → 16 jobs (incl. `email-watchdog`; `email-claude-back-on` inactive).
+- Actions → *Self-heal and watchdog*: `heal …` runs = a failed job was handled (report in Mannveer's inbox); `watchdog` runs say `Watchdog done – N job(s) started`.
 - Every email sent by the backup is also saved in Supabase `email_log` and visible in the dashboard "Emails" tab.
 
 ---
@@ -227,6 +246,9 @@ The Claude.ai project must hold the same text as this repo: `docs/RUNBOOK.md` �
 `worker/src/email_engine_extra.py` → `claude/surrey-email-engine-extra.py`. After changing one side, copy it to the other.
 
 ## 10. Change log
+- 2026-12-11 (morning) – Mannveer: **brand colour is red** → all 6 weekly looks are red gradients / red blends.
+  **Self-heal + watchdog** (§3d): failed jobs are re-run or fixed by Kiro under strict safety rules with a live dry run
+  before any push; hourly watchdog starts missed slots and keeps the workflows switched on.
 - 2026-12-11 (later) – Mannveer **paused the Claude.ai email tasks**: GitHub Actions is now the main sender at Claude's
   times (Claude-off mode permanent, switch-back job inactive). **Weekly look** (`worker/src/themes.py`): every email
   (staff, 3 PM, branch, preview, boss, target result) gets one of 6 tested looks – Surrey Crimson, Scarlet Glow, Red Noir,

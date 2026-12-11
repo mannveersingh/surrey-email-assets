@@ -185,6 +185,22 @@ Actions, both repos, Supabase and the dashboard, keep this file updated, everyth
 - Switch: `settings.yaml` → `email_theme.enabled` (false = classic red) or `fixed: navy` etc. to keep one look.
 - Previews: `templates/previews/` (this week's look) and `templates/previews/themes/` (all six, staff + branch).
 
+### 11 Dec 2026 (morning IST) – red looks + self-heal
+**Asked:** "our important brand colour is red – gradient in red or blending in red"; and "everything automated without
+human intervention – all GitHub Action jobs done; if any error comes, correct or heal it with Kiro; make sure GitHub
+Actions keeps working".
+
+**Done:**
+- The 6 weekly looks are now all red: Surrey Crimson, Scarlet Glow, Red Noir (charcoal → red), Wine Red, Rose Red,
+  Red & Gold. Same rotation (one per ISO week), same safety (red/green/amber meanings kept).
+- `self-heal.yml` + `worker/tools/heal.py` (AGENTS.md §3d): failed email jobs on main are started again (temporary
+  problems) or fixed by Kiro (code errors). A fix is used only if it passes strict safety rules (cannot touch test mode,
+  recipients, sending, duplicate checks, warning levels, state; no shell/eval/env/URLs/deletes) AND a live dry run. Login /
+  token problems go to Mannveer by email. Every heal sends Mannveer a short report. Daily limits stop loops.
+- Hourly watchdog (Supabase pg_cron `email-watchdog`): starts any send slot with no successful run, keeps the three
+  workflows switched on (GitHub's 60-day auto-disable), warns once a day if the Supabase → GitHub token stops working.
+- Every run now has a readable name (its job), so the watchdog and people can see which slot ran.
+
 ---
 
 ## Open items / reminders
@@ -194,6 +210,7 @@ Actions, both repos, Supabase and the dashboard, keep this file updated, everyth
 | Any time | Claude.ai email tasks are PAUSED (11 Dec) and GitHub is the main sender. The 14 Dec switch-back was switched off. If Mannveer turns the Claude tasks on again, run PART B of `supabase/claude_off_mode.sql` first. |
 | Only if Claude tasks are switched back on | Mannveer uploads the new runbook **and both engine files** (`surrey-daily-email-runbook.md`, `surrey-email-engine.py`, `surrey-email-engine-extra.py` in the repo root = copies of docs/RUNBOOK.md and worker/src/email_engine*.py) to the Claude.ai project, so Claude runs follow 12.8 for the 20 Dec result. |
 | Mon 21 Dec 2026 | First automatic result day for the 20 Dec target (Sunday deadline → Monday email). |
+| When a 🛠️ Self-heal email arrives | Read it: ✅ fixed / 🔁 re-run = nothing to do; ⚠️ or 🔑 = needs a look. |
 | Every Monday | Check the first run of the week printed `Theme: week … saved` (Kiro motto). |
 | Every session (if Claude runs again) | Check Claude.ai runs still write `last_judged` / levels to `worker_state.strike_log.json`. |
 | Before 10 Dec 2027 | Renew the GitHub token `github_dispatch_token` in Supabase `app_secrets`, or the on-time starts stop (401 in `email_trigger_status`). |

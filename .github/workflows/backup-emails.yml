@@ -13,6 +13,9 @@ name: Backup emails (runs only if Claude did not send)
 # A second run for the same slot is harmless: every email is checked against the Sent folder + sent log.
 #
 # Every time below is UTC. IST = UTC+5:30. PT (BC) = UTC-7 all year.
+# Run name = the job, so the self-heal watchdog (worker/tools/heal.py) can see which slot ran.
+run-name: "${{ github.event_name == 'schedule' && format('schedule {0}', github.event.schedule) || (inputs.job != '' && inputs.job) || format('manual {0} {1} day={2} dry={3}', inputs.mode, inputs.office, inputs.day, inputs.dry) }}"
+
 on:
   schedule:
     - cron: "15 2 * * 1-6"     # 7:45 AM IST  – India warning preview (Claude: ~7:02)

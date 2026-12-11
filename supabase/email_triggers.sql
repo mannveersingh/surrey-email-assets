@@ -59,6 +59,8 @@ select cron.schedule('email-copy-canada-staff', '35 16 * * 1-6',  $$select publi
 select cron.schedule('email-copy-canada-3pm',   '5 22 * * 1-6',   $$select public.dispatch_email_workflow('copy-to-mannveer.yml', '{"what":"canada-3pm","timed":"true"}')$$);
 select cron.schedule('email-copy-boss',         '5 1 * * 0,2-6',  $$select public.dispatch_email_workflow('copy-to-mannveer.yml', '{"what":"boss","timed":"true"}')$$);
 
+-- Self-heal watchdog (11 Dec 2026): every hour – starts missed send slots, keeps workflows switched on (AGENTS.md §3d)
+select cron.schedule('email-watchdog',          '20 * * * *',     $$select public.dispatch_email_workflow('self-heal.yml', '{"mode":"watchdog"}')$$);
 -- Health view: did GitHub accept the calls? GitHub answers 204 (= started) with an empty body;
 -- 401 = token wrong/expired, 404/403 = token has no Actions access. (The view also shows the zoho-sync calls.)
 create or replace view public.email_trigger_status as

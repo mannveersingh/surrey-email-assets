@@ -9,6 +9,8 @@ name: Daily copy of all emails to Mannveer (to forward)
 # late runs are skipped by the --window check (yellow warning).
 # Free: this repo is public, so GitHub-hosted runners cost nothing.
 # Times are UTC. IST = UTC+5:30. PT (BC) = UTC-7.
+run-name: "${{ github.event_name == 'schedule' && format('schedule {0}', github.event.schedule) || format('copy {0} timed={1}', inputs.what || 'all', inputs.timed || 'false') }}"
+
 on:
   schedule:
     - cron: "5 4 * * 1-6"     # 9:35 AM IST – India staff + Ludhiana + Karnal branch reports
