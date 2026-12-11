@@ -9,6 +9,7 @@ HOW IT WORKS (no person needed):
     plain text, short) and stored in the private Supabase table worker_state as `email_theme.json`.
     If Kiro fails, a fixed motto is used. The AI never touches HTML, numbers, warnings or who gets an email.
   * Semantic colours never change: red = problem/warning, green = done, amber = waiting.
+All six are red (Surrey brand colour) – different red gradients and blends.
 Turn it off with `email_theme: {enabled: false}` in worker/config/settings.yaml (then the classic red look is used).
 """
 import json, os, re, shutil
@@ -25,32 +26,34 @@ def _grad(a, b, c, d):
     return f"background-color:{b};background-image:linear-gradient(120deg,{a} 0%,{b} 35%,{c} 70%,{d} 100%);"
 
 
-# Six tested looks. All keep Surrey red as the accent (headings, buttons and problems stay red).
+# Six tested looks – ALL RED (Mannveer, 11 Dec 2026: "our important brand colour is red – gradient in red or
+# blending in red"). Each one is a different red gradient / blend; the accent, buttons and problems stay Surrey red.
 THEMES = [
     dict(key="crimson", name="Surrey Crimson", header="classic", band="strip",
          grad=BASE_GRAD, deep="#8A0F17", page="#F4EEEE", card="#E7D2D3", line="#EBD3D5", soft="#FBF6F6",
          pink="#FDF1F1", tint="#FFD6D8", tint2="#FFE3E4", band_bg="#FFF6F6",
          strip=["#7A0C14", "#8A0F17", "#B3121F", "#C8102E", "#E0525F", "#F2A3AA"]),
-    dict(key="navy", name="Midnight Navy", header="centered", band="chips",
-         grad=_grad("#0B1A33", "#14284B", "#1F3A68", "#2B4C86"), deep="#14284B", page="#EEF1F6", card="#D3DBE8",
-         line="#D8DFEA", soft="#F5F7FB", pink="#EEF2F9", tint="#C9D6F0", tint2="#DCE4F5", band_bg="#F3F6FB",
-         strip=["#0B1A33", "#14284B", "#2B4C86", "#C8102E", "#6F8CC0", "#B8C7E3"]),
-    dict(key="graphite", name="Graphite", header="badge", band="strip",
-         grad=_grad("#1C1F26", "#2E3440", "#3B4252", "#4C566A"), deep="#2E3440", page="#F0F1F3", card="#D9DCE1",
-         line="#DFE2E6", soft="#F7F8F9", pink="#F1F2F4", tint="#D8DEE9", tint2="#E5E9F0", band_bg="#F6F7F8",
-         strip=["#1C1F26", "#2E3440", "#4C566A", "#C8102E", "#8892A6", "#C9CED8"]),
-    dict(key="plum", name="Royal Plum", header="classic", band="chips",
-         grad=_grad("#2E0F2A", "#4A1942", "#5B2150", "#7A2C68"), deep="#4A1942", page="#F4EFF3", card="#E3D3DF",
-         line="#E6D8E3", soft="#FAF6F9", pink="#F7EEF5", tint="#EBCFE4", tint2="#F3E1EE", band_bg="#FAF4F8",
-         strip=["#2E0F2A", "#4A1942", "#7A2C68", "#C8102E", "#B57AA6", "#E3C6DB"]),
-    dict(key="teal", name="Deep Teal", header="centered", band="strip",
-         grad=_grad("#06303A", "#0F4C5C", "#13687A", "#1B7F94"), deep="#0F4C5C", page="#EDF4F5", card="#CFE1E4",
-         line="#D4E5E8", soft="#F4F9FA", pink="#EAF4F6", tint="#BFE3EA", tint2="#D7EEF2", band_bg="#F2F8F9",
-         strip=["#06303A", "#0F4C5C", "#1B7F94", "#C8102E", "#6FB3C2", "#BFE0E7"]),
-    dict(key="wine", name="Wine & Gold", header="badge", band="chips",
-         grad=_grad("#3D0A14", "#5C1220", "#6E1526", "#8E1B30"), deep="#5C1220", page="#F6F0EE", card="#E8D6D2",
-         line="#EBDCD8", soft="#FBF7F6", pink="#F8EFED", tint="#F3D9B1", tint2="#F7E6CB", band_bg="#FFF9F0",
-         strip=["#3D0A14", "#5C1220", "#8E1B30", "#C8102E", "#C9A04A", "#EAD39C"]),
+    dict(key="scarlet", name="Scarlet Glow", header="centered", band="chips",
+         grad=_grad("#9B111E", "#C8102E", "#E0313F", "#F0605D"), deep="#9B111E", page="#FBF1F0", card="#F0D3D1",
+         line="#F2D9D7", soft="#FFF7F6", pink="#FFF0EF", tint="#FFE0DE", tint2="#FFEAE8", band_bg="#FFF5F4",
+         strip=["#9B111E", "#C8102E", "#E0313F", "#F0605D", "#F59A94", "#FBD0CC"]),
+    dict(key="noir", name="Red Noir", header="badge", band="strip",
+         grad="background-color:#5A0E16;background-image:linear-gradient(120deg,#1E1E24 0%,#3A1418 30%,#8A0F17 68%,#C8102E 100%);",
+         deep="#8A0F17", page="#F3EFEF", card="#E2D5D6", line="#E7DADB", soft="#FAF7F7", pink="#F7F0F0",
+         tint="#F5C9CD", tint2="#F9DDE0", band_bg="#F8F4F4",
+         strip=["#1E1E24", "#3A1418", "#8A0F17", "#C8102E", "#E0525F", "#F2A3AA"]),
+    dict(key="wine", name="Wine Red", header="classic", band="chips",
+         grad=_grad("#4A0D16", "#6E1526", "#9E1A2C", "#C8102E"), deep="#6E1526", page="#F6EFEF", card="#E8D3D5",
+         line="#EBD9DA", soft="#FBF6F6", pink="#F8EEEF", tint="#F7CDD3", tint2="#FAE0E3", band_bg="#FBF5F5",
+         strip=["#4A0D16", "#6E1526", "#9E1A2C", "#C8102E", "#D9707E", "#EFC0C7"]),
+    dict(key="rose", name="Rose Red", header="centered", band="strip",
+         grad=_grad("#7F1031", "#9F1239", "#BE123C", "#E11D48"), deep="#881337", page="#FCF1F3", card="#F3D0D8",
+         line="#F4D8DE", soft="#FFF7F9", pink="#FFF0F3", tint="#FFD1DC", tint2="#FFE4EA", band_bg="#FFF5F7",
+         strip=["#7F1031", "#9F1239", "#BE123C", "#E11D48", "#F17391", "#F9C3D0"]),
+    dict(key="ember", name="Red & Gold", header="badge", band="chips",
+         grad=_grad("#7A0C14", "#A50F1F", "#C8102E", "#D9481E"), deep="#8A0F17", page="#F8F1EC", card="#EBD6CC",
+         line="#EEDCD3", soft="#FDF8F4", pink="#FDF2EC", tint="#FFE1B8", tint2="#FFEBCC", band_bg="#FFF8EE",
+         strip=["#7A0C14", "#A50F1F", "#C8102E", "#D9481E", "#C9A04A", "#EAD39C"]),
 ]
 
 FIXED_MOTTOS = [

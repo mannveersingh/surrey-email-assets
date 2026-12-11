@@ -171,7 +171,7 @@ Actions, both repos, Supabase and the dashboard, keep this file updated, everyth
   `email-claude-back-on` was switched **off** (`active = false`), not deleted. If the Claude tasks are ever switched back
   on, run PART B of `supabase/claude_off_mode.sql` first. AGENTS.md §2/§3/§3b, runbook 1 + 12.4 and the workflow
   comment now say GitHub is the main sender.
-- `worker/src/themes.py`: 6 tested looks (Surrey Crimson, Midnight Navy, Graphite, Royal Plum, Deep Teal, Wine & Gold),
+- `worker/src/themes.py`: 6 tested looks, ALL RED as Mannveer asked (Surrey Crimson, Scarlet Glow, Red Noir, Wine Red, Rose Red, Red & Gold – red gradients and red blends),
   one per ISO week, chosen by the week number (no state needed, every run in a week looks the same). Each has its own
   colours, header layout (classic / centered / "Automated · <day> edition" badge), a banner icon per email kind
   (📊 ⏰ 🏢 📈 🛡️ 🏆), a band with chips (automated report, live Zoho CRM data, <day> edition, weekly focus), a colour

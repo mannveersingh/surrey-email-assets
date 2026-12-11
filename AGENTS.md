@@ -229,8 +229,8 @@ The Claude.ai project must hold the same text as this repo: `docs/RUNBOOK.md` �
 ## 10. Change log
 - 2026-12-11 (later) – Mannveer **paused the Claude.ai email tasks**: GitHub Actions is now the main sender at Claude's
   times (Claude-off mode permanent, switch-back job inactive). **Weekly look** (`worker/src/themes.py`): every email
-  (staff, 3 PM, branch, preview, boss, target result) gets one of 6 tested looks – Surrey Crimson, Midnight Navy, Graphite,
-  Royal Plum, Deep Teal, Wine & Gold – changing every Monday by itself: header layout, banner icon, a band with
+  (staff, 3 PM, branch, preview, boss, target result) gets one of 6 tested looks – Surrey Crimson, Scarlet Glow, Red Noir,
+  Wine Red, Rose Red, Red & Gold – all red (brand colour) – changing every Monday by itself: header layout, banner icon, a band with
   "automated / live Zoho data / <day> edition" chips, a colour strip that changes daily and a weekly motto. Kiro writes
   the motto once a week (checked: no digits, no names, no HR words; else a fixed motto) and it is kept in
   `worker_state` → `email_theme.json`. Red / green / amber keep their meaning in every theme. The AI never changes
