@@ -173,8 +173,8 @@ Actions, both repos, Supabase and the dashboard, keep this file updated, everyth
   comment now say GitHub is the main sender.
 - `worker/src/themes.py`: 6 tested looks, ALL RED as Mannveer asked (Surrey Crimson, Scarlet Glow, Red Noir, Wine Red, Rose Red, Red & Gold – red gradients and red blends),
   one per ISO week, chosen by the week number (no state needed, every run in a week looks the same). Each has its own
-  colours, header layout (classic / centered / "Automated · <day> edition" badge), a banner icon per email kind
-  (📊 ⏰ 🏢 📈 🛡️ 🏆), a band with chips (automated report, live Zoho CRM data, <day> edition, weekly focus), a colour
+  colours, header layout (classic / centered / "CRM Performance Desk" badge), a banner icon per email kind
+  (📊 ⏰ 🏢 📈 🛡️ 🏆), a band with chips (weekday + work habits + weekly focus), a colour
   strip that shifts every day and a weekly motto. Applied in `shell()`, so every template gets it. Red / green / amber
   keep their meaning.
 - Kiro writes the motto + focus once per week (first run of the week) – checked: no digits, no names, no HR words, short
@@ -200,6 +200,10 @@ Actions keeps working".
 - Hourly watchdog (Supabase pg_cron `email-watchdog`): starts any send slot with no successful run, keeps the three
   workflows switched on (GitHub's 60-day auto-disable), warns once a day if the Supabase → GitHub token stops working.
 - Every run now has a readable name (its job), so the watchdog and people can see which slot ran.
+- Tested end to end on a throwaway branch: a planted bug made a run fail → Kiro found and fixed it (1 line) → live dry
+  run passed → fix pushed (to the test branch only) → job started again → report email to Mannveer.
+- Mannveer: **staff must not know the emails are automated** – no "automated / generated / system / AI" words in any
+  email (badge, chips, footer and the boss "backup" note changed; Kiro text with such words falls back to fixed text).
 
 ---
 

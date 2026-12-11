@@ -4,7 +4,9 @@ every day – update every week automatically, without human work").
 HOW IT WORKS (no person needed):
   * Every Monday (ISO week) the next tested THEME below is used: header colours, header layout, banner graphic,
     the band under the banner and the footer. The order is fixed, so every run in the same week looks the same.
-  * Inside the week a small DAILY touch changes too: the colour strip and the "<Day> edition" label.
+  * Inside the week a small DAILY touch changes too: the colour strip and the work-habit chips.
+  * Mannveer, 11 Dec 2026: staff must NOT see that the emails are automated – no "automated / generated / system"
+    words anywhere in an email.
   * Kiro (Claude, KIRO_API_KEY) writes ONE short motto per week. It is checked (no digits, no names, no HR words,
     plain text, short) and stored in the private Supabase table worker_state as `email_theme.json`.
     If Kiro fails, a fixed motto is used. The AI never touches HTML, numbers, warnings or who gets an email.
@@ -72,7 +74,7 @@ FIXED_MOTTOS = [
 ICONS = [("Retainment Target", "🏆"), ("3 PM Reminder", "⏰"), ("Branch Manager", "🏢"), ("Sales Team", "📈"),
          ("Warning Preview", "🛡️"), ("Your Week", "🗓️"), ("Daily CRM", "📊")]
 
-_BANNED = re.compile(r"\d|\b(salary|bonus|fire|fired|firing|terminat\w*|warning\w*|punish\w*|leave|money|pay|cut|lazy|fail\w*)\b", re.I)
+_BANNED = re.compile(r"\d|\b(salary|bonus|fire|fired|firing|terminat\w*|warning\w*|punish\w*|leave|money|pay|cut|lazy|fail\w*|automat\w*|computer\w*|system\w*|robot\w*|bot|ai|software|generated|machine\w*)\b", re.I)
 
 # The theme for this run (set by run.py through setup(); None = classic look, e.g. local previews).
 CURRENT = None
@@ -92,7 +94,7 @@ def pick(d, cfg=None, motto=None, focus=None):
         themes = [t for t in THEMES if t["key"] == tcfg["fixed"]] or THEMES
     t = dict(themes[(y * 53 + w) % len(themes)])
     k = (wd - 1) % len(t["strip"])
-    t.update(week=week_key(d), weekday=d.strftime("%A"), strip=t["strip"][k:] + t["strip"][:k],
+    t.update(week=week_key(d), weekday=d.strftime("%A"), day_index=d.toordinal(), strip=t["strip"][k:] + t["strip"][:k],
              motto=motto or FIXED_MOTTOS[(y * 53 + w) % len(FIXED_MOTTOS)], focus=focus or "")
     return t
 
@@ -116,7 +118,8 @@ every call, follow up on time, ask the accounts team to confirm payments.
 Return ONLY JSON: {"motto": "...", "focus": "..."}
 - motto: one positive, professional sentence, 6 to 14 words, simple English for Indian and Canadian staff.
 - focus: 2 to 4 words naming this week's habit (for example "Same-day first calls").
-RULES: no numbers or digits, no names, no emojis, no quotes, no idioms, nothing about salary, bonus, leave,
+RULES: never mention automation, computers, AI, software or systems (it must read as written by a manager);
+no numbers or digits, no names, no emojis, no quotes, no idioms, nothing about salary, bonus, leave,
 warnings or punishment. Do NOT repeat or closely copy any of these recent mottos: """
 
 

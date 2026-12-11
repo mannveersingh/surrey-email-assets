@@ -246,6 +246,9 @@ The Claude.ai project must hold the same text as this repo: `docs/RUNBOOK.md` �
 `worker/src/email_engine_extra.py` → `claude/surrey-email-engine-extra.py`. After changing one side, copy it to the other.
 
 ## 10. Change log
+- 2026-12-11 (morning) – Mannveer: **staff must never see that emails are automated.** No "automated / generated /
+  system / AI" words in any email: header badge = "CRM Performance Desk", chips = weekday + work habits, no footer line,
+  boss note about the backup removed. Kiro's text is refused (fixed text used) if it contains such words (`writer.ROBOT`).
 - 2026-12-11 (morning) – Mannveer: **brand colour is red** → all 6 weekly looks are red gradients / red blends.
   **Self-heal + watchdog** (§3d): failed jobs are re-run or fixed by Kiro under strict safety rules with a live dry run
   before any push; hourly watchdog starts missed slots and keeps the workflows switched on.
@@ -253,7 +256,7 @@ The Claude.ai project must hold the same text as this repo: `docs/RUNBOOK.md` �
   times (Claude-off mode permanent, switch-back job inactive). **Weekly look** (`worker/src/themes.py`): every email
   (staff, 3 PM, branch, preview, boss, target result) gets one of 6 tested looks – Surrey Crimson, Scarlet Glow, Red Noir,
   Wine Red, Rose Red, Red & Gold – all red (brand colour) – changing every Monday by itself: header layout, banner icon, a band with
-  "automated / live Zoho data / <day> edition" chips, a colour strip that changes daily and a weekly motto. Kiro writes
+  day + work-habit chips (change daily), a colour strip that changes daily and a weekly motto. Kiro writes
   the motto once a week (checked: no digits, no names, no HR words; else a fixed motto) and it is kept in
   `worker_state` → `email_theme.json`. Red / green / amber keep their meaning in every theme. The AI never changes
   HTML, numbers or warnings. Very long emails get a compact band (Zoho size limit).

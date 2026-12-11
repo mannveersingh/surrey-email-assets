@@ -23,7 +23,8 @@ DEADLINE TARGET: if "deadline" has "final": true, its "result" decides the tone 
   has "new": true, announce the new target and encourage them – it can be reached.
 HARD RULES: use ONLY numbers that appear in that person's facts (never calculate new numbers or percentages,
 never invent a call target). Never contradict "status". Never promise or threaten salary, bonus, leave or
-anything HR-related. Never mention other staff. Never use the person's surname. Plain simple English (staff are
+anything HR-related. Never mention other staff. Never say or hint that the email is automated, generated, or written
+by AI, a computer or a system – it is a personal email from Mannveer. Never use the person's surname. Plain simple English (staff are
 Indian/Canadian), no idioms, no emojis. Do not repeat the person's name in the intro (the email already says
 "Hi <name>,").
 
@@ -105,9 +106,15 @@ SAFE_NUMS = {"0", "00", "1", "2", "3", "4", "5", "6", "9", "10", "11", "12", "24
 def _nums(x):
     return set(re.findall(r"\d+", json.dumps(x, ensure_ascii=False, default=str)))
 
+# Staff must never read that the email is automated (Mannveer, 11 Dec 2026) – such AI text falls back to fixed text.
+ROBOT = re.compile(r"\b(automat\w*|auto-generated|generated|computer\w*|robot\w*|bot|AI|artificial|system\w*|software|"
+                   r"algorithm\w*|Kiro|Claude|language model)\b", re.I)
+
 def _ok(text, allowed):
-    """True if every number in the AI text is a real number from this person's facts (or a clock/24h number)."""
-    return isinstance(text, str) and text.strip() != "" and set(re.findall(r"\d+", text)) <= allowed
+    """True if every number in the AI text is a real number from this person's facts (or a clock/24h number)
+    and nothing says the email is automated."""
+    return (isinstance(text, str) and text.strip() != "" and set(re.findall(r"\d+", text)) <= allowed
+            and not ROBOT.search(text))
 
 def _kiro(prompt, model, timeout):
     base = ["kiro-cli", "chat", "--v2", "--no-interactive"]

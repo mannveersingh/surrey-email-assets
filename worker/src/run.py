@@ -853,7 +853,6 @@ def run_boss(args, cfg, z):
          "india": out["india"], "canada": out["canada"],
          "insights": [f"{tot['calls']} calls completed and {tot['ret']} clients retained today across all offices."],
          "repeat": []}
-    d["target_note"] = "Sent by the backup system (GitHub) because the main report was not found in the Sent folder."
     send(z, cfg, f"boss:{day}", ",".join(cfg["boss_to"]), f"Daily Sales Team CRM Report – {label(day)}", EE.boss_email(d),
          None, args, cfg["offices"]["canada"]["tz"], "")
 

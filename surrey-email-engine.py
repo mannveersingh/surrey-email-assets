@@ -72,12 +72,16 @@ def _hdr(t):
     if lay == "badge":
         right = (f'<b style="color:{DEEP};font-size:13px;">Surrey Immigration Consultancy</b><br>'
                  f'<span style="display:inline-block;margin-top:4px;background:{DEEP};color:#fff;font-size:9.5px;font-weight:700;letter-spacing:1px;'
-                 f'padding:3px 9px;border-radius:999px;text-transform:uppercase;">⚙ Automated · {E(t["weekday"])} edition</span>')
+                 f'padding:3px 9px;border-radius:999px;text-transform:uppercase;">CRM Performance Desk</span>')
     return f"""<tr><td class="px" style="padding:16px 28px;background:#fff;">
  <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
   <td width="110" class="hdr-l" valign="middle"><img class="logo" src="{LOGO}" alt="Surrey Immigration Consultancy" width="100" style="display:block;width:100px;height:auto;border:0;"></td>
   <td align="right" valign="middle" class="hdr-r" style="{FONT}font-size:12px;color:{GREY};line-height:1.6;">{right}</td>
  </tr></table></td></tr>"""
+
+
+HABITS = ["📞 Same-day first calls", "📝 A clear note after every call", "⏰ Follow-ups on time",
+          "💳 Payments confirmed", "🤝 Listen, then guide", "📅 Meetings booked", "🎯 Retain every good lead"]
 
 
 def _strip(cols, hgt=5):
@@ -86,11 +90,14 @@ def _strip(cols, hgt=5):
 
 
 def _band(t, compact=False):
-    """The graphic band under the banner: colour strip (changes daily), automation chips, this week's motto.
+    """The graphic band under the banner: colour strip (changes daily), day + work-habit chips, this week's motto.
     compact (very long emails, Zoho size limit): motto + strip only."""
     chip = lambda x: (f'<span class="chip" style="display:inline-block;margin:3px;background:#fff;border:1px solid {LINE};color:{DEEP};'
                       f'font:700 10.5px Arial,sans-serif;padding:4px 10px;border-radius:99px;white-space:nowrap;">{x}</span>')
-    chips = chip("⚙️ Automated report") + chip("📡 Live Zoho CRM data") + chip(f'🗓️ {E(t["weekday"])} edition')
+    # Mannveer, 11 Dec 2026: never say the email is automated – chips are the day + work habits (change daily)
+    k = t.get("day_index", 0)
+    habits = [HABITS[(k + i) % len(HABITS)] for i in (0, 3)]
+    chips = chip(f'🗓️ {E(t["weekday"])}') + "".join(chip(x) for x in habits)
     if t.get("focus"):
         chips += chip(f'🎯 {E(t["focus"])}')
     if compact:
@@ -120,7 +127,7 @@ def shell(title, subtitle, body, width=640):
   <div class="h1" style="font-size:22px;font-weight:800;margin-top:6px;line-height:1.3;color:#fff;">{subtitle}</div></td>
   <td width="72" align="right" valign="middle"><div class="bic" style="width:62px;height:62px;line-height:62px;border-radius:50%;text-align:center;font-size:30px;background:rgba(255,255,255,.14);border:2px solid rgba(255,255,255,.38);">{icon}</div></td>
  </tr></table></td></tr>{_band(t, len(body) > 47000)}"""
-        foot = (f'<br><span style="font-size:10px;opacity:.85;">Generated automatically from live Zoho CRM data · {E(t["weekday"])} edition</span>')
+        foot = ""
     else:
         banner = f"""<tr><td class="px" style="{GRAD}padding:22px 28px;{FONT}color:#fff;">
   <div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#FFD6D8;font-weight:700;">{E(title)}</div>
