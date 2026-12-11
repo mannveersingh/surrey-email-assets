@@ -202,6 +202,8 @@ Actions keeps working".
 - Every run now has a readable name (its job), so the watchdog and people can see which slot ran.
 - Tested end to end on a throwaway branch: a planted bug made a run fail → Kiro found and fixed it (1 line) → live dry
   run passed → fix pushed (to the test branch only) → job started again → report email to Mannveer.
+- Cleanup approved by Mannveer: branches `weekly-themes` (merged) and `heal-test` deleted; 3 old Actions runs whose logs
+  showed per-person target results deleted. Logs now print totals only.
 - Mannveer: **staff must not know the emails are automated** – no "automated / generated / system / AI" words in any
   email (badge, chips, footer and the boss "backup" note changed; Kiro text with such words falls back to fixed text).
 
