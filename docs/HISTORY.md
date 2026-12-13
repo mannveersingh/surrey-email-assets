@@ -248,6 +248,14 @@ repo, Supabase, dashboard, all templates responsive and Actions are fine. Done: 
 `test:` in worker_state.sent_log (38 entries renamed, none deleted); phone_safe() for every template; 4 filing previews;
 live-settings dry run OK (6 officers + head, LIVE).
 
+## Session 14 Dec 2026 (01:00) – template audit
+Mannveer: WhatsApp summary must be today's date (it is: `day = today` unless a test passes --day); check ALL templates
+incl. previews and themes, fix responsiveness, graphics and icons. Audit script (Playwright): every preview at 360/390/768/1200
+px, with and without <style>: page width, broken images, text cut off (scrollWidth > box), elements spilling out of their
+box. Fixed: KPI boxes now wrap 3 per row on phones (`min-width:86px`; desktop still 5 per row) and long numbers shrink
+(38/300); warning ladder labels shortened ("Mgmt Review") so 5 steps fit; boss office/target cards compact; staff
+retainment-check stat labels. Result: 28 templates, 0 issues.
+
 **Open questions to Mannveer:** count CAD/GBP payments (convert?) · count instalments SP 2/3/4? · target per officer
 (assumed) or whole team? · assigned-time rule OK? · when to switch `filing.live: true`.
 

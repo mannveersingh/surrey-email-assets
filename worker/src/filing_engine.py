@@ -327,7 +327,6 @@ def _fit(html):
     """Zoho Mail strips the @media rules, so make the base layout fit a 360 px phone on its own (13 Dec 2026)."""
     for a, b in (("padding:22px 28px 6px", "padding:22px 14px 6px"), ("padding:6px 28px 4px", "padding:6px 14px 4px"),
                  ("padding:4px 28px 6px", "padding:4px 14px 6px"),
-                 ('class="n" style="font-size:24px;', 'class="n" style="font-size:16px;'),           # KPI numbers fit 5 per row
                  ('margin:0 0.8% 10px;background:#fff;border:1px solid', 'margin:0 0.5% 10px;background:#fff;border:1px solid'),
                  ("border-radius:10px;padding:14px 6px 12px;", "border-radius:10px;padding:12px 2px 10px;")):
         html = html.replace(a, b)

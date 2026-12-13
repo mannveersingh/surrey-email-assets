@@ -166,7 +166,7 @@ def kpis(items, rows2=None):
         a=kpis(items); b=kpis(rows2)
         a=a[a.index('">')+2:a.rindex('</td></tr>')]; b=b[b.index('">')+2:b.rindex('</td></tr>')]
         return f'<tr><td class="px" style="background:#fff;padding:20px 22px 10px;text-align:center;font-size:0;border-bottom:1px solid {LINE};">{a}<div style="height:2px;"></div>{b}</td></tr>'
-    cells = "".join(f"""<div class="kpi" style="display:inline-block;box-sizing:border-box;vertical-align:top;width:18.4%;margin:0 0.8% 10px;background:#fff;border:1px solid {LINE};border-top:4px solid {c};border-radius:10px;padding:14px 6px 12px;text-align:center;{FONT}"><div class="n" style="font-size:24px;font-weight:800;color:{c};line-height:1.1;">{E(n)}</div><div class="kl" style="font-size:11px;color:{GREY};margin-top:6px;line-height:1.3;">{E(l)}</div></div>""" for n,l,c in items)
+    cells = "".join(f"""<div class="kpi" style="display:inline-block;box-sizing:border-box;vertical-align:top;width:18.4%;min-width:86px;margin:0 0.8% 10px;background:#fff;border:1px solid {LINE};border-top:4px solid {c};border-radius:10px;padding:14px 6px 12px;text-align:center;{FONT}"><div class="n" style="font-size:{24 if len(str(n)) <= 4 else (20 if len(str(n)) <= 5 else (17 if len(str(n)) <= 6 else 15))}px;font-weight:800;color:{c};line-height:1.1;">{E(n)}</div><div class="kl" style="font-size:11px;color:{GREY};margin-top:6px;line-height:1.3;">{E(l)}</div></div>""" for n,l,c in items)
     return f'<tr><td class="px" style="background:#fff;padding:20px 22px 10px;text-align:center;font-size:0;border-bottom:1px solid {LINE};">{cells}</td></tr>'
 
 def h(text, color=DEEP):
@@ -189,14 +189,14 @@ def numbered(items):
         f'<tr><td width="26" valign="top" style="color:{RED};font-weight:800;">{i}</td><td style="padding-bottom:9px;">{t}</td></tr>' for i,t in enumerate(items,1)) + '</table>'
 
 def ladder(level=None):
-    steps=[("Warning 1","#FFF6E8","#F6D9A8","#9A5B00"),("Warning 2","#FFEBDD","#F5C3A0","#9A3412"),("Warning 3","#FDE4E6","#F2B8BD",RED),("Final Warning",RED,RED,"#fff"),("Management Review",DEEP,DEEP,"#fff")]
+    steps=[("Warning 1","#FFF6E8","#F6D9A8","#9A5B00"),("Warning 2","#FFEBDD","#F5C3A0","#9A3412"),("Warning 3","#FDE4E6","#F2B8BD",RED),("Final Warning",RED,RED,"#fff"),("Mgmt Review",DEEP,DEEP,"#fff")]   # short words: 5 steps fit a 360 px phone
     cells=""
     for i,(t,bg,bd,fg) in enumerate(steps,1):
         cur = (level==i)
         ring = f"box-shadow:0 0 0 3px {DARK};" if cur else ""
         here = f'<div class="lb" style="font-size:10px;font-weight:800;color:{fg};margin-top:4px;">◀ YOU ARE HERE</div>' if cur else ""
-        cells+=f'<td class="lad" width="20%" valign="middle" style="width:20%;background:{bg};border:1px solid {bd};border-radius:10px;padding:12px 4px;text-align:center;{ring}{FONT}"><div class="st" style="font-size:10px;font-weight:700;color:{fg};opacity:.85;letter-spacing:1px;">STEP {i}</div><div class="lb" style="font-size:12px;font-weight:800;color:{fg};margin-top:4px;line-height:1.25;">{t}</div>{here}</td>'
-    return f'<table role="presentation" width="100%" cellpadding="0" cellspacing="6" style="margin-top:10px;border-collapse:separate;table-layout:fixed;"><tr>{cells}</tr></table>'
+        cells+=f'<td class="lad" width="20%" valign="middle" style="width:20%;background:{bg};border:1px solid {bd};border-radius:10px;padding:10px 2px;text-align:center;{ring}{FONT}"><div class="st" style="font-size:9.5px;font-weight:700;color:{fg};opacity:.85;letter-spacing:.5px;">STEP {i}</div><div class="lb" style="font-size:11px;font-weight:800;color:{fg};margin-top:4px;line-height:1.25;">{t}</div>{here}</td>'
+    return f'<table role="presentation" width="100%" cellpadding="0" cellspacing="4" style="margin-top:10px;border-collapse:separate;table-layout:fixed;"><tr>{cells}</tr></table>'
 
 def link_table(head, rows, more=0):
     """rows: [(name, detail, url)]"""
@@ -362,8 +362,8 @@ def justification_block(j, first=""):
     if not j: return ""
     la, lc, ca = j.get("leads_assigned"), j.get("leads_created"), j.get("calls")
     def stat(n, label, col):
-        return (f'<td align="center" style="padding:10px 4px;background:#fff;border:1px solid {LINE};border-radius:8px;{FONT}">'
-                f'<div style="font-size:20px;font-weight:800;color:{col};">{E(n)}</div><div style="font-size:10.5px;color:{GREY};margin-top:2px;">{label}</div></td>')
+        return (f'<td align="center" style="padding:10px 1px;background:#fff;border:1px solid {LINE};border-radius:8px;{FONT}">'
+                f'<div style="font-size:20px;font-weight:800;color:{col};">{E(n)}</div><div style="font-size:10px;color:{GREY};margin-top:2px;line-height:1.25;">{label}</div></td>')
     stats = ""
     if la is not None:
         stats = (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="6" style="table-layout:fixed;margin:10px 0 6px;"><tr>'
@@ -766,11 +766,11 @@ def team_table(rows):
 
 def office_card(o, third=False):
     color, bg = {"HIGH PRIORITY":(RED,"#FDE4E6"),"WATCH":(AMBER,"#FFF6E8"),"STABLE":(GREEN,"#E7F7EE")}.get(o["verdict"],(GREY,"#EEF0F2"))
-    r = "".join(f'<tr><td style="padding:6px 0;color:{GREY};font-size:12px;border-bottom:1px solid {LINE};">{E(k)}</td><td align="right" style="padding:6px 0;font-weight:700;font-size:12px;border-bottom:1px solid {LINE};">{E(v)}</td></tr>' for k,v in o["rows"])
+    r = "".join(f'<tr><td style="padding:6px 4px 6px 0;color:{GREY};font-size:11.5px;border-bottom:1px solid {LINE};">{E(k)}</td><td align="right" style="padding:6px 0;font-weight:700;font-size:12px;border-bottom:1px solid {LINE};white-space:nowrap;">{E(v)}</td></tr>' for k,v in o["rows"])
     w = "31.9%;margin:0 0.7% 10px" if third else "48.5%;margin:0 0.7% 10px"
-    return f'''<div class="{"third" if third else "half"}" style="display:inline-block;box-sizing:border-box;vertical-align:top;width:{w};background:#fff;border:1px solid {LINE};border-top:4px solid {color};border-radius:10px;padding:14px 16px;text-align:left;{FONT}">
+    return f'''<div class="{"third" if third else "half"}" style="display:inline-block;box-sizing:border-box;vertical-align:top;width:{w};background:#fff;border:1px solid {LINE};border-top:4px solid {color};border-radius:10px;padding:14px {"10px" if third else "16px"};text-align:left;{FONT}">
 <div style="font-size:15px;font-weight:800;color:{DEEP};">{o["flag"]} {E(o["name"])}</div>
-<div style="margin:6px 0 10px;"><span style="display:inline-block;background:{bg};color:{color};font-size:11px;font-weight:800;padding:3px 10px;border-radius:999px;letter-spacing:.5px;">{E(o["verdict"])}</span></div>
+<div style="margin:6px 0 10px;"><span style="display:inline-block;background:{bg};color:{color};font-size:10.5px;font-weight:800;padding:3px 8px;border-radius:999px;line-height:1.3;">{E(o["verdict"])}</span></div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0">{r}</table></div>'''
 
 def target_cards(T, month_label):
@@ -780,13 +780,13 @@ def target_cards(T, month_label):
         pct = round(100*t["mtd"]/t["target"]) if t["target"] else 0
         col = GREEN if t["on_pace"] else (AMBER if pct >= 50 else RED)
         tag = badge("ON PACE","ok") if t["on_pace"] else badge("BEHIND PACE","w")
-        cards += f'''<div class="third" style="display:inline-block;box-sizing:border-box;vertical-align:top;width:31.9%;margin:0 0.7% 10px;background:#fff;border:1px solid {LINE};border-top:4px solid {col};border-radius:10px;padding:14px 14px 12px;text-align:left;{FONT}">
+        cards += f'''<div class="third" style="display:inline-block;box-sizing:border-box;vertical-align:top;width:31.9%;margin:0 0.7% 10px;background:#fff;border:1px solid {LINE};border-top:4px solid {col};border-radius:10px;padding:14px 10px 12px;text-align:left;{FONT}">
 <div style="font-size:14px;font-weight:800;color:{DEEP};">{t["flag"]} {E(t["name"])}</div>
 <div style="margin:8px 0 2px;"><span style="font-size:26px;font-weight:800;color:{col};">{t["mtd"]}</span><span style="font-size:14px;color:{GREY};font-weight:700;"> / {t["target"]}</span></div>
 <div style="font-size:11px;color:{GREY};margin-bottom:6px;">retained in {E(month_label)} · {pct}%</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="background:#EFE3E4;border-radius:6px;height:10px;font-size:0;line-height:0;"><div style="width:{max(2,min(pct,100))}%;background:{col};height:10px;border-radius:6px;"></div></td></tr></table>
 <div style="font-size:12px;line-height:1.6;margin-top:8px;color:#374151;">On report day: <b>{t["day"]}</b> retained<br>Still needed: <b>{max(0,t["target"]-t["mtd"])}</b><br>Pace needed: <b>{t["needed_per_day"]}/day</b> · {t["days_left"]} working day(s) left</div>
-<div style="margin-top:8px;">{tag}</div></div>'''
+<div style="margin-top:8px;">{tag.replace("white-space:nowrap;", "line-height:1.3;").replace("letter-spacing:.5px;", "")}</div></div>'''
     tot_t = sum(t["target"] for t in T); tot_m = sum(t["mtd"] for t in T)
     tp = round(100*tot_m/tot_t) if tot_t else 0
     return (f'<div style="font-size:0;text-align:center;">{cards}</div>'
