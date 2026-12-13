@@ -254,8 +254,10 @@ Zoho Self Client (api-console.zoho.in) scopes: ZohoCRM.coql.READ, ZohoCRM.module
 ZohoPeople.attendance.READ, ZohoSign.documents.READ, ZohoMail.messages.CREATE, ZohoMail.messages.READ.
 Second token (13 Dec 2026, same Self Client): `app_secrets.zoho_apps_refresh_token` – read-only
 WorkDrive.team/teamfolders/files.READ + ZohoForms.forms.READ (Forms portal Surreyimmigrationconsultancy1), for the
-filing email's "time across Zoho apps". WorkDrive calls work (users/me = 200); Forms list returned 401 "required scope"
-– a Forms records scope is still to be found. The main `zoho_refresh_token` was NOT changed.
+filing email's "time across Zoho apps". Final scopes: WorkDrive.team/teamfolders/files/teamfolders.admin.READ +
+ZohoForms.api.forms.READ + ZohoForms.api.records.READ. **Forms works**: `zoho.forms_records()` counts entries per officer
+by ADDED_EMAILID. **WorkDrive per-person activity is NOT available by API** (another member's recentfiles = 401 R008),
+so the email shows "Tracked by management in WorkDrive reports". The main `zoho_refresh_token` was NOT changed.
 
 ## 9. How to change common things (where to edit)
 
