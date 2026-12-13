@@ -207,12 +207,29 @@ Actions keeps working".
 - Mannveer: **staff must not know the emails are automated** – no "automated / generated / system / AI" words in any
   email (badge, chips, footer and the boss "backup" note changed; Kiro text with such words falls back to fixed text).
 
+## Session 13 Dec 2026 (evening) – India filing department emails
+
+**Asked (Mannveer):** a professional daily email for the India filing team (Bavneet, Charu, Lovpreet, Nisha Kajal, Priya,
+Vishali): check-in/out first; ₹66,000 a day / ₹5,28,000 a month second-payment collection target (Owner = filing officer);
+"well done" with a graphic or "serious miss"; month pending + per-day needed; deals to collect from (Application in process /
+Second Payment Request) with name, phone, group code and an easy link; 24-hour rule for moving assigned deals to Document
+Request; 10 AM report + 4 PM reminder, CC charan@surreyic.ca, sent by GitHub Actions; dashboard tab to set targets;
+all test emails to mannveer@surreyic.com first.
+
+**Done:** `worker/src/filing.py`, `filing_engine.py`, `zoho.timeline()`, `settings.yaml filing:` (live false), run.py modes
+`filing` / `filing4pm`, workflow jobs `filing` / `filing-4pm`, pg_cron 10:00 & 4:00 PM IST, Supabase `filing_targets`
++ dashboard tab `/filing-targets`. Test emails sent to Mannveer only.
+
+**Open questions to Mannveer:** count CAD/GBP payments (convert?) · count instalments SP 2/3/4? · target per officer
+(assumed) or whole team? · assigned-time rule OK? · when to switch `filing.live: true`.
+
 ---
 
 ## Open items / reminders
 
 | When | What |
 |---|---|
+| When Mannveer approves the filing test emails | Set `filing.live: true` in `worker/config/settings.yaml` (needs TEST_MODE=0 too). |
 | Any time | Claude.ai email tasks are PAUSED (11 Dec) and GitHub is the main sender. The 14 Dec switch-back was switched off. If Mannveer turns the Claude tasks on again, run PART B of `supabase/claude_off_mode.sql` first. |
 | Only if Claude tasks are switched back on | Mannveer uploads the new runbook **and both engine files** (`surrey-daily-email-runbook.md`, `surrey-email-engine.py`, `surrey-email-engine-extra.py` in the repo root = copies of docs/RUNBOOK.md and worker/src/email_engine*.py) to the Claude.ai project, so Claude runs follow 12.8 for the 20 Dec result. |
 | Mon 21 Dec 2026 | First automatic result day for the 20 Dec target (Sunday deadline → Monday email). |

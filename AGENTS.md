@@ -71,6 +71,8 @@ add a section to it at the end of every session.
 | Branch report – Surrey Canada (Jasmine) | CC Boota Sir + Gurjot Sir | 9:30 AM PT run | same | same |
 | 3 PM pending reminder – Canada | each staff | 3:00 PM PT | 4:00 PM PT | 3:05 PM PT |
 | Boss report | bsidhu@surreyic.com, gsidhu@surreyic.ca | 6:00 PM PT | 7:30 & 8:30 PM PT | 6:05 PM PT |
+| **Filing daily report – India** (§4b) | each filing officer, CC charan@surreyic.ca | – (GitHub only) | 10:00 AM IST (`job=filing`) | – |
+| **Filing 4 PM reminder – India** (§4b) | each filing officer, CC charan@surreyic.ca | – (GitHub only) | 4:00 PM IST (`job=filing-4pm`) | – |
 
 Claude.ai task IDs: India 9:30 `trig_01HbcbTNbaHUjJXHrJQCUXMT` · Canada 9:30 `trig_01SnPriXuiu5cMZ12dUm85T8` ·
 India 3 PM `trig_01TBfgXqeYbfzTWFqaS5D74u` · Canada 3 PM `trig_01GpdnEqUGuA6vNkg1MuC341` · Boss `trig_013LSrkGx7rNbYvb1RS7wiDA` ·
@@ -163,6 +165,26 @@ Simranjeet Gill 7 · Indresh, Payal 5; branches Ludhiana 300, Karnal 50, Surrey 
 
 ---
 
+## 4b. India FILING department emails (since 13 Dec 2026 – `worker/src/filing.py`, template `filing_engine.py`)
+Asked by Mannveer 13 Dec 2026. Officers = `settings.yaml → filing.members` (Bavneet, Charu, Lovepreet, Nisha Kajal, Priya,
+Vaishali); CC `filing.cc` (Charan). **`filing.live: false` = every filing email goes ONLY to Mannveer as [TEST]** (banner shows
+the real To/CC), even when TEST_MODE=0. Mannveer switches to `true` himself when he is happy.
+- `run.py filing` (10:00 AM IST, report day = yesterday) and `run.py filing4pm` (4:00 PM IST, today so far). pg_cron jobs
+  `email-backup-filing` (`30 4 * * 1-6`) and `email-backup-filing-4pm` (`30 10 * * 1-6`). Dedupe keys `filing:` / `filing4pm:`.
+- **Collected** = SUM `Second_Payment2` on Deals with **Owner = officer**, `Second_Payment_Confermation='Yes'`, counted on
+  `Second_Payment_Date_Confirmation`. Indian Rupee (or empty currency) only; other currencies are listed, not added.
+  Instalments (`SP_2/3/4_Inst`) are NOT counted (open question to Mannveer).
+- **Targets** from dashboard tab **Filing targets** (Supabase `filing_targets`, S-dashboard migration 0007): personal row beats
+  the team default (`staff_id` null); fallback `filing.fallback_*` (₹5,28,000 / ₹66,000). Month pending ÷ working days left
+  (Mon–Sat minus India holidays) = needed per day.
+- Daily ≥ target → green 🏆 "Well done"; below → red **SERIOUS MISS** (saved in `worker_state` → `filing_log.json` on live
+  sends only, for future warnings – no warning level is changed).
+- **Where to collect**: open deals at `filing.collect_from_stages` with second payment not confirmed – deal link, client phone
+  (`Contact_Name.Phone`, tel: link), group code, amount.
+- **24-hour rule**: deal still in `filing.before_document_request` stages more than 24 h after it was assigned = serious miss.
+  Assigned time = newest Owner change or Stage→Caseworker Assigned in the Zoho Timeline API (`zoho.timeline`), else Created_Time.
+- Public logs print only counts (no amounts, names or phones).
+
 ## 5. Definitions (must match the runbook)
 
 | Number | Rule |
@@ -246,6 +268,8 @@ The Claude.ai project must hold the same text as this repo: `docs/RUNBOOK.md` �
 `worker/src/email_engine_extra.py` → `claude/surrey-email-engine-extra.py`. After changing one side, copy it to the other.
 
 ## 10. Change log
+- 2026-12-13 – **India filing department emails** (§4b): 10 AM report + 4 PM reminder, second-payment collection targets,
+  where-to-collect list, 24-hour stage rule, attendance. Dashboard tab *Filing targets*. TEST only (Mannveer) until he says live.
 - 2026-12-11 (morning) – Mannveer: **staff must never see that emails are automated.** No "automated / generated /
   system / AI" words in any email: header badge = "CRM Performance Desk", chips = weekday + work habits, no footer line,
   boss note about the backup removed. Kiro's text is refused (fixed text used) if it contains such words (`writer.ROBOT`).

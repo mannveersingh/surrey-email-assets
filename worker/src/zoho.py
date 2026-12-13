@@ -163,6 +163,25 @@ class Zoho:
             return None
         r.raise_for_status(); return (r.json().get("data") or [None])[0]
 
+    def timeline(self, module, rid, pages=3):
+        """Change history of one record (newest first): owner changes, stage changes … Read-only."""
+        out, tok = [], None
+        for _ in range(pages):
+            params = {"sort_by": "audited_time", "sort_order": "desc"}
+            if tok:
+                params["page_token"] = tok
+            r = requests.get(f'{self.c["crm_api"]}/{module}/{rid}/__timeline', headers=self._h(), params=params, timeout=60)
+            if r.status_code == 204:
+                break
+            if r.status_code >= 400:
+                raise RuntimeError(f"Timeline error {r.status_code}: {r.text[:200]}")
+            j = r.json()
+            out += j.get("__timeline") or []
+            tok = (j.get("info") or {}).get("next_page_token")
+            if not tok or not (j.get("info") or {}).get("more_records"):
+                break
+        return out
+
     def users(self):
         out, page = [], 1
         while True:

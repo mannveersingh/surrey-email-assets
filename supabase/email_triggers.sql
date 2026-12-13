@@ -52,6 +52,10 @@ select cron.schedule('email-backup-canada-3pm',     '0 23 * * 1-6',   $$select p
 select cron.schedule('email-backup-boss-1',         '30 2 * * 0,2-6', $$select public.dispatch_email_workflow('backup-emails.yml', '{"job":"boss"}')$$);
 select cron.schedule('email-backup-boss-2',         '30 3 * * 0,2-6', $$select public.dispatch_email_workflow('backup-emails.yml', '{"job":"boss"}')$$);
 
+-- India filing department (13 Dec 2026): 10:00 AM IST report + 4:00 PM IST reminder (AGENTS.md §4b)
+select cron.schedule('email-backup-filing',         '30 4 * * 1-6',   $$select public.dispatch_email_workflow('backup-emails.yml', '{"job":"filing"}')$$);
+select cron.schedule('email-backup-filing-4pm',     '30 10 * * 1-6',  $$select public.dispatch_email_workflow('backup-emails.yml', '{"job":"filing-4pm"}')$$);
+
 -- Daily copy of every email to Mannveer (to forward)
 select cron.schedule('email-copy-india-staff',  '5 4 * * 1-6',    $$select public.dispatch_email_workflow('copy-to-mannveer.yml', '{"what":"india-staff","timed":"true"}')$$);
 select cron.schedule('email-copy-india-3pm',    '35 9 * * 1-6',   $$select public.dispatch_email_workflow('copy-to-mannveer.yml', '{"what":"india-3pm","timed":"true"}')$$);

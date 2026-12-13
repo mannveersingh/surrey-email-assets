@@ -122,3 +122,26 @@ occasions:                  # date: greeting (add more any time)
   "2027-01-01": "Happy New Year"
   "2027-01-13": "Happy Lohri"
   "2027-01-26": "Happy Republic Day"
+
+# ---------------------------------------------------------------- FILING DEPARTMENT (India) – added 13 Dec 2026 (Mannveer)
+# Daily report 10:00 AM IST + reminder 4:00 PM IST, Mon–Sat, sent by GitHub Actions (jobs filing / filing-4pm).
+# Targets (monthly + per day) come from the dashboard "Filing targets" tab (Supabase filing_targets); the numbers
+# below are only the fallback if Supabase cannot be read.
+filing:
+  live: false                      # false = every filing email goes ONLY to mannveer@surreyic.com marked [TEST]
+  cc: "charan@surreyic.ca"
+  members:                         # Zoho CRM user ids (deal Owner = filing officer)
+    "1126240000001780001": "bavneet@surreyic.ca"      # Bavneet Kaur
+    "1126240000002033001": "charu@surreyic.ca"        # Charu
+    "1126240000010862065": "lovepreet@surreyic.com"   # Lovepreet Kaur
+    "1126240000002033005": "nisha@surreyic.ca"        # Nisha Kajal
+    "1126240000002033009": "priya@surreyic.ca"        # Priya Kapoor
+    "1126240000015564076": "vaishali@surreyic.com"    # Vaishali
+  fallback_monthly_target: 528000
+  fallback_daily_target: 66000
+  # Deals still at one of these stages more than 24 hours after being assigned to the officer = serious miss
+  # (the client must be contacted and the stage moved to "Document Request" or later within 24 hours).
+  before_document_request: ["Qualification", "Initial Contact", "Signed Agreement", "Initial Pay", "Needs Analysis",
+                            "Signed Agreement & Payment Received", "Caseworker Assigned"]
+  # Where today's money can come from: open deals at these stages whose second payment is not yet confirmed.
+  collect_from_stages: ["Second Payment Request", "Application in process"]
