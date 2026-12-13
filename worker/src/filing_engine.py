@@ -256,7 +256,7 @@ def filing_email(d):
 
     # time in Zoho apps
     t = {"tz": "India time", "apps": d["apps"]}
-    track = multi_app_time(t).replace("CRM updates, notes, calls and deals, and Zoho Sign agreements sent", "CRM deal and contact updates, notes, calls and tasks")
+    track = multi_app_time(t).replace("CRM updates, notes, calls and deals, and Zoho Sign agreements sent", "CRM deal and contact updates, notes, calls and tasks, and Zoho Forms entries you submitted")
     body += section(h("⏱ Your time across Zoho apps – CRM · Forms · WorkDrive") +
                     f'<p style="margin:0 0 10px;font-size:13px;color:#374151;">Your work in Zoho is tracked every day. '
                     f'Save your work in CRM as you go – updates that are not saved do not count.</p>' + track)

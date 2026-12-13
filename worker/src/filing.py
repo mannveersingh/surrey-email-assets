@@ -215,6 +215,11 @@ def build(cfg, z, mode, users):
     opp = [x for x in open_deals(z, ids, f["collect_from_stages"]) if due(x) > 0 and x.get("Stage") not in skip]
     early = [x for x in open_deals(z, ids, f["before_document_request"]) if x.get("Stage") not in skip]
     act_a, act_b = D.day_window(cfg["offices"]["india"]["tz"], rday.isoformat())
+    try:      # Zoho Forms entries submitted by the officers (separate read-only token)
+        forms_recs = z.forms_records(act_a.astimezone(ZoneInfo("UTC")), min(act_b, now).astimezone(ZoneInfo("UTC")))
+        forms_ok = True
+    except Exception as e:
+        print("Forms skipped:", type(e).__name__); forms_recs, forms_ok = [], False
     att = D.attendance_detail(z, cfg, rday.isoformat(), users)
 
     # month end / days left (after the report day for the 10 AM email; including today for the 4 PM email)
@@ -275,10 +280,14 @@ def build(cfg, z, mode, users):
         # time in Zoho apps (CRM measured from saved work; Forms / WorkDrive need extra Zoho permission – see AGENTS §4b)
         a_end = min(act_b, now) if mode == "4pm" else act_b
         ev, kinds = crm_activity(z, uid, act_a, a_end)
+        fm = [D.P(x["time"] + "Z") for x in forms_recs if x["email"] == u["email"].lower()]
+        fnames = sorted({x["form"] for x in forms_recs if x["email"] == u["email"].lower()})
         apps = [{"name": "CRM", "minutes": sorted(e.astimezone(tz).hour * 60 + e.astimezone(tz).minute for e in ev),
                  "detail": ", ".join(f"{v} {k}" for k, v in kinds.items() if v) or "No saved CRM work"},
-                {"name": "Forms", "minutes": [], "status": "na", "note": "Being connected – will show from the next update"},
-                {"name": "WorkDrive", "minutes": [], "status": "na", "note": "Being connected – will show from the next update"}]
+                {"name": "Forms", "minutes": sorted(e.astimezone(tz).hour * 60 + e.astimezone(tz).minute for e in fm),
+                 "detail": (f"{len(fm)} form entr{'y' if len(fm) == 1 else 'ies'} submitted" + (": " + ", ".join(fnames[:3]) if fnames else "")) if fm else "No form submitted",
+                 **({} if forms_ok else {"status": "na", "note": "Could not be read this time"})},
+                {"name": "WorkDrive", "minutes": [], "status": "na", "note": "Tracked by management in WorkDrive reports"}]
 
         out[uid] = {
             "user": u, "mode": mode, "report_day": rday.isoformat(), "date_label": rday.strftime("%A, %d %b %Y"),

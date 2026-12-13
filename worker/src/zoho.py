@@ -182,6 +182,48 @@ class Zoho:
                 break
         return out
 
+    def forms_records(self, start_utc, end_utc, max_forms=200):
+        """Zoho Forms records ADDED between two UTC datetimes, from every form (newest first). Read-only.
+        Uses the separate read-only token app_secrets.zoho_apps_refresh_token (WorkDrive + Forms, 13 Dec 2026).
+        Returns [{"form": display name, "email": ADDED_EMAILID lower, "time": ADDED_TIME}] – no answers are kept."""
+        r = requests.post(f'{self.c["accounts_url"]}/oauth/v2/token', params={
+            "refresh_token": self.secret("zoho_apps_refresh_token"), "client_id": self.secret("zoho_client_id"),
+            "client_secret": self.secret("zoho_client_secret"), "grant_type": "refresh_token"}, timeout=30)
+        tok = r.json().get("access_token")
+        if not tok:
+            raise RuntimeError("Forms token refresh failed")
+        h = {"Authorization": f"Zoho-oauthtoken {tok}"}
+        base = self.c["crm_api"].split("/crm/")[0] + "/forms/v1"
+        forms, page = [], 1
+        while len(forms) < max_forms:
+            j = requests.get(f"{base}/forms", headers=h, params={"limit": 100, "page": page, "status": "active"}, timeout=60).json()
+            forms += (j.get("data") or {}).get("forms") or []
+            if not ((j.get("data") or {}).get("info") or {}).get("has_more"):
+                break
+            page += 1
+        s, e = start_utc.strftime("%Y-%m-%dT%H:%M:%S"), end_utc.strftime("%Y-%m-%dT%H:%M:%S")
+        out = []
+        for f in forms:
+            page = 1
+            while page <= 5:
+                rr = requests.get(f'{base}/forms/{f["id"]}/records', headers=h,
+                                  params={"limit": 100, "page": page}, timeout=60)
+                if rr.status_code >= 400:
+                    break
+                d = rr.json().get("data") or {}
+                recs = d.get("records") or []
+                older = False
+                for x in recs:
+                    t = (x.get("ADDED_TIME") or "")[:19]
+                    if t < s:
+                        older = True; break
+                    if t <= e:
+                        out.append({"form": f.get("display_name"), "email": (x.get("ADDED_EMAILID") or "").lower(), "time": t})
+                if older or not (d.get("info") or {}).get("has_more"):
+                    break
+                page += 1
+        return out
+
     def users(self):
         out, page = [], 1
         while True:
