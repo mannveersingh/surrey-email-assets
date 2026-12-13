@@ -252,6 +252,10 @@ Supabase `app_secrets`: zoho_client_id, zoho_client_secret, zoho_refresh_token, 
 github_dispatch_token (on-time trigger, section 3b).
 Zoho Self Client (api-console.zoho.in) scopes: ZohoCRM.coql.READ, ZohoCRM.modules.READ, ZohoCRM.users.READ,
 ZohoPeople.attendance.READ, ZohoSign.documents.READ, ZohoMail.messages.CREATE, ZohoMail.messages.READ.
+Second token (13 Dec 2026, same Self Client): `app_secrets.zoho_apps_refresh_token` – read-only
+WorkDrive.team/teamfolders/files.READ + ZohoForms.forms.READ (Forms portal Surreyimmigrationconsultancy1), for the
+filing email's "time across Zoho apps". WorkDrive calls work (users/me = 200); Forms list returned 401 "required scope"
+– a Forms records scope is still to be found. The main `zoho_refresh_token` was NOT changed.
 
 ## 9. How to change common things (where to edit)
 

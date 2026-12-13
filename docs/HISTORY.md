@@ -225,6 +225,11 @@ even without check-in/out; fully responsive (desktop layout on phones, every det
 update every field on every deal; a plan of which clients cover the target; Hold deals left out; strict but motivating
 check-in/out wording. All done (AGENTS §4b); Forms/WorkDrive need new Zoho permissions.
 
+**Zoho token (23:20):** Mannveer asked Claude to make the Forms/WorkDrive permission itself via the Chrome extension.
+Self Client code generated (read-only WorkDrive + Forms), swapped through Supabase pg_net and saved as
+`zoho_apps_refresh_token` (main token untouched). Mannveer had to sign in and copy the code (the extension may not read it).
+Next: per-officer WorkDrive activity + a working Forms scope, then show both in the filing email.
+
 **Open questions to Mannveer:** count CAD/GBP payments (convert?) · count instalments SP 2/3/4? · target per officer
 (assumed) or whole team? · assigned-time rule OK? · when to switch `filing.live: true`.
 
