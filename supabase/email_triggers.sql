@@ -55,6 +55,7 @@ select cron.schedule('email-backup-boss-2',         '30 3 * * 0,2-6', $$select p
 -- India filing department (13 Dec 2026): 10:00 AM IST report + 4:00 PM IST reminder (AGENTS.md §4b)
 select cron.schedule('email-backup-filing',         '30 4 * * 1-6',   $$select public.dispatch_email_workflow('backup-emails.yml', '{"job":"filing"}')$$);
 select cron.schedule('email-backup-filing-4pm',     '30 10 * * 1-6',  $$select public.dispatch_email_workflow('backup-emails.yml', '{"job":"filing-4pm"}')$$);
+select cron.schedule('email-backup-filing-evening', '20 12 * * 1-6',  $$select public.dispatch_email_workflow('backup-emails.yml', '{"job":"filing-evening"}')$$);   -- 5:50 PM IST, Charan
 
 -- Daily copy of every email to Mannveer (to forward)
 select cron.schedule('email-copy-india-staff',  '5 4 * * 1-6',    $$select public.dispatch_email_workflow('copy-to-mannveer.yml', '{"what":"india-staff","timed":"true"}')$$);

@@ -43,6 +43,9 @@ SLOTS = {
     "canada-staff": ("canada", "09:30", (9, 13),  "mon-sat"),
     "canada-3pm":   ("canada", "15:00", (15, 18), "mon-sat"),
     "boss":         ("canada", "18:00", (18, 22), "mon-sat"),
+    "filing":       ("india",  "10:00", (9, 13),  "mon-sat"),   # filing officers + Charan team report (14 Dec)
+    "filing-4pm":   ("india",  "16:00", (15, 18), "mon-sat"),
+    "filing-evening": ("india", "17:50", (17, 19), "mon-sat"),
 }
 SCHEDULE_JOB = {  # GitHub fallback cron lines of backup-emails.yml -> job
     "15 2 * * 1-6": "preview", "0 5 * * 1-6": "india-staff", "0 6 * * 1-6": "india-staff",
@@ -146,7 +149,9 @@ def job_of(run):
         if job:
             dry = {"preview": "preview --dry", "india-staff": "staff --office india --dry",
                    "india-3pm": "reminder --office india --dry", "canada-staff": "staff --office canada --dry",
-                   "canada-3pm": "reminder --office canada --dry", "boss": "boss --dry"}[job]
+                   "canada-3pm": "reminder --office canada --dry", "boss": "boss --dry",
+                   "filing": "filing --office india --dry", "filing-4pm": "filing4pm --office india --dry",
+                   "filing-evening": "filingevening --office india --dry"}[job]
             return wf, {"job": job}, dry, job
         m = re.match(r"manual (\w+) (\w+) day=(\S*) dry=(\w+)", t)
         if m:

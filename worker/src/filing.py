@@ -335,6 +335,10 @@ def run(args, cfg, z, send, label, mode):
     saved_tm = cfg["test_mode"]
     cfg["test_mode"] = saved_tm or not live          # filing stays TEST (Mannveer only) until filing.live = true
     log = S.load("filing_log.json", {})
+    for uid, d in data.items():          # misses already listed in the 4 PM reminder of the report day = warning
+        if mode == "daily":
+            shown = set(((log.get(d["report_day"]) or {}).get("_4pm") or {}).get(uid) or [])
+            d["warned"] = [m["id"] for m in d["misses"] if m["id"] in shown]
     sent = 0
     try:
         for uid, d in data.items():
@@ -349,10 +353,26 @@ def run(args, cfg, z, send, label, mode):
             sent += res in ("sent", "test", "copy")
             if res == "sent" and mode == "daily":       # only a real live send is logged (future warnings)
                 log.setdefault(d["report_day"], {})[uid] = {"collected": d["collected"], "target": d["daily_target"],
-                                                             "met": d["met"], "stage_misses": [m["id"] for m in d["misses"]]}
+                                                             "met": d["met"], "stage_misses": [m["id"] for m in d["misses"]],
+                                                             "warnings": d.get("warned") or []}
+            if res == "sent" and mode == "4pm":         # what the officer was reminded about (live only)
+                log.setdefault(d["report_day"], {}).setdefault("_4pm", {})[uid] = [m["id"] for m in d["misses"]]
+        # filing head (Charan) – team report, CC Ludhiana branch manager (Mannveer 14 Dec)
+        if mode == "daily":
+            import filing_head as FH
+            try:
+                un = FH.unassigned(z, cfg, tz)
+            except Exception as e:
+                print("Caseworker list skipped:", type(e).__name__); un = []
+            warn = [(d["user"]["full_name"], len(d["warned"])) for d in data.values() if d.get("warned")]
+            any_d = next(iter(data.values()))
+            res = send(z, cfg, f"filinghead:{any_d['report_day']}:head", cfg["filing"]["head"],
+                       f"Filing Team Report – {label(any_d['report_day'])}", FH.head_email(cfg, data, un, warn),
+                       cfg["filing"]["head_cc"], args, tz, "Charan")
+            sent += res in ("sent", "test", "copy")
     finally:
         cfg["test_mode"] = saved_tm
-    if mode == "daily" and not args.dry and not getattr(args, "copy", False) and log:
+    if not args.dry and not getattr(args, "copy", False) and log:
         S.save("filing_log.json", dict(sorted(log.items())[-60:]))
     # Actions logs of this public repo are public: counts only, never amounts, names or phone numbers
     print(f"Filing {mode}: {sent} email(s) ({'LIVE' if live and not saved_tm else 'TEST – Mannveer only'})")

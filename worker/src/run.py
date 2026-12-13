@@ -59,7 +59,8 @@ def sent_today(z, tz):
 
 MARK = {"target": ("Retainment Target Result",), "staff": ("Daily CRM Report", "Your Week"), "reminder": ("Pending Activities",),
         "branch": ("Branch Manager Daily Report",), "preview": ("Warning preview",), "boss": ("Daily Sales Team CRM Report",),
-        "filing": ("Filing Daily Report",), "filing4pm": ("Filing 4 PM Reminder",)}
+        "filing": ("Filing Daily Report",), "filing4pm": ("Filing 4 PM Reminder",),
+        "filinghead": ("Filing Team Report",), "filingevening": ("Filing Evening Summary",)}
 
 WAITED = set()
 
@@ -859,7 +860,7 @@ def run_boss(args, cfg, z):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("mode", choices=["staff", "reminder", "preview", "boss", "filing", "filing4pm"])
+    ap.add_argument("mode", choices=["staff", "reminder", "preview", "boss", "filing", "filing4pm", "filingevening"])
     ap.add_argument("--office", default="india", choices=["india", "canada"])
     ap.add_argument("--day"); ap.add_argument("--dry", action="store_true"); ap.add_argument("--force", action="store_true")
     ap.add_argument("--copy", action="store_true", help="send every email ONLY to Mannveer (to forward); never changes warning levels")
@@ -880,7 +881,10 @@ if __name__ == "__main__":
     TH.setup(cfg, datetime.now(ZoneInfo(cfg["offices"]["canada" if args.mode == "boss" else args.office]["tz"])).date(),
              save=not args.dry)
     z = Zoho(cfg)
-    if args.mode in ("filing", "filing4pm"):          # India filing department (worker/src/filing.py)
+    if args.mode == "filingevening":                 # 5:50 PM summary for the filing head (worker/src/filing_head.py)
+        import filing_head as FH
+        FH.run_evening(args, cfg, z, send, label)
+    elif args.mode in ("filing", "filing4pm"):        # India filing department (worker/src/filing.py)
         import filing as FL
         FL.run(args, cfg, z, send, label, "daily" if args.mode == "filing" else "4pm")
     else:

@@ -14,7 +14,7 @@ def _k(x):
     """Short amount for the small KPI cards (fits a phone): ₹45K / ₹3.1L. Exact amounts are shown below."""
     x = float(x or 0)
     if x >= 100000:
-        return f"₹{x/100000:.2f}L".replace(".00L", "L")
+        return f"₹{x/100000:.1f}L".replace(".0L", "L")
     if x >= 1000:
         k = x / 1000
         return f"₹{k:.0f}K" if abs(k - round(k)) < 0.05 else f"₹{k:.1f}K"
@@ -184,11 +184,14 @@ def filing_email(d):
                                  f'Call the clients below now.') if not d["met"] else alert("<b>Daily target achieved – well done.</b>", "green")))
     a = d.get("attendance") or {"status": "Not found", "first_in": "", "last_out": "", "worked": ""}
     miss = not a.get("first_in") or not a.get("last_out")
+    if four:          # Mannveer 14 Dec: no attendance in the 4 PM email
+        a = None
     rule = (f'<b style="color:{RED};">Check-in and check-out in Zoho People are compulsory every working day – no exceptions.</b> '
             + ('A missing record counts as a serious miss, and repeated misses will be reported to management. '
                'It takes ten seconds – check in when you arrive and check out before you leave, and your hard work is counted.' if miss else
                'Thank you for recording both times correctly – keep doing it every day.'))
-    body += section(attendance_block(a, strict=True) + '<div style="height:10px;"></div>' + alert(rule, "red" if miss else "green"))
+    if a is not None:
+        body += section(attendance_block(a, strict=True) + '<div style="height:10px;"></div>' + alert(rule, "red" if miss else "green"))
 
     if d["collections"]:
         cols = [("Client", lambda r: _deal_cell(r) + f'<div style="margin-top:4px;">{_stage(r["stage"])}</div>'),
@@ -205,6 +208,28 @@ def filing_email(d):
     if not four:
         body += section(_month(d))
         body += section(_trend(d))
+
+    # 4 PM: serious misses still open – clear now or they become a warning tomorrow (Mannveer 14 Dec)
+    if four:
+        open_ = d["misses"]
+        if open_ or not d["met"]:
+            parts = []
+            if open_:
+                parts.append(f'<b>{len(open_)} deal{"s are" if len(open_) != 1 else " is"} still past the 24-hour stage limit</b> after this reminder '
+                             f'(list below)')
+            if not d["met"]:
+                parts.append(f'<b>{inr(max(0.0, d["daily_target"] - d["collected"]))} still missing</b> from today\'s collection target')
+            body += section(h("⛔ Serious misses still open after this reminder", RED) + alert(
+                " and ".join(parts) + '. <b style="color:' + RED + ';">Clear them as soon as possible today. Anything still open in '
+                'tomorrow\'s 10 AM report will be recorded as a WARNING.</b> You can still fix it – call the clients now and update CRM.'))
+        else:
+            body += section(h("⛔ Serious misses", GREEN) + alert("<b>No serious miss open right now – well done. Keep it this way until you leave.</b>", "green"))
+
+    # 10 AM: misses that were already listed in yesterday's 4 PM reminder = warning
+    if not four and d.get("warned"):
+        body += section(h(f"⚠️ WARNING – {len(d['warned'])} deal{'s' if len(d['warned']) != 1 else ''} not cleared after the 4 PM reminder", RED) +
+                        alert('These deals were listed in your 4 PM reminder and were still not moved. <b>This is recorded as a warning.</b> '
+                              'Move them to Document Request first thing today.'))
 
     # how to reach the target – exact clients
     if d["need"] > 0:
@@ -246,7 +271,8 @@ def filing_email(d):
             '<b>within 24 hours</b> of being assigned.')
     if d["misses"]:
         cols = [("Client", _deal_full),
-                ("Assigned", lambda r: f'<span>{E(r["assigned"])}</span><div style="font-size:11px;color:{RED};font-weight:800;">{r["hours"]} h ago</div>'),
+                ("Assigned", lambda r: f'<span>{E(r["assigned"])}</span><div style="font-size:11px;color:{RED};font-weight:800;">{r["hours"]} h ago</div>'
+                 + (f'<div style="margin-top:3px;"><span style="background:{RED};color:#fff;font-size:10px;font-weight:800;padding:2px 6px;border-radius:4px;">WARNING</span></div>' if r["id"] in (d.get("warned") or []) else "")),
                 ("", lambda r: _open(r["id"], "Update →"))]
         body += section(h(f"🚨 Serious miss – stage not updated within 24 hours ({len(d['misses'])})", RED) +
                         alert(f'<b style="color:{RED};">{rule}</b> These deals are still before Document Request after 24 hours. '
@@ -294,8 +320,15 @@ def filing_email(d):
                     f'reply to this email today and it will be corrected.</p>' + SIGN, "6px 28px 4px")
     title = "Filing 4 PM Reminder" if four else "Filing Daily Report"
     sub = f'{E(u["full_name"])} · {E(d["date_label"])}'
-    html = shell(title, sub, body)
-    # Zoho Mail strips the @media rules, so make the base layout fit a 360 px phone on its own (13 Dec 2026)
-    html = html.replace("padding:22px 28px 6px", "padding:22px 14px 6px").replace("padding:6px 28px 4px", "padding:6px 14px 4px")
-    html = html.replace("padding:4px 28px 6px", "padding:4px 14px 6px")
+    return _fit(shell(title, sub, body))
+
+
+def _fit(html):
+    """Zoho Mail strips the @media rules, so make the base layout fit a 360 px phone on its own (13 Dec 2026)."""
+    for a, b in (("padding:22px 28px 6px", "padding:22px 14px 6px"), ("padding:6px 28px 4px", "padding:6px 14px 4px"),
+                 ("padding:4px 28px 6px", "padding:4px 14px 6px"),
+                 ('class="n" style="font-size:24px;', 'class="n" style="font-size:16px;'),           # KPI numbers fit 5 per row
+                 ('margin:0 0.8% 10px;background:#fff;border:1px solid', 'margin:0 0.5% 10px;background:#fff;border:1px solid'),
+                 ("border-radius:10px;padding:14px 6px 12px;", "border-radius:10px;padding:12px 2px 10px;")):
+        html = html.replace(a, b)
     return html
