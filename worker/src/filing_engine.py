@@ -38,8 +38,8 @@ def _phone(p):
     return f'<a href="tel:{E(tel)}" style="color:{DEEP};font-weight:700;text-decoration:none;white-space:nowrap;">📞 {E(p)}</a>'
 
 
-def _open(rid, text="Open deal →"):
-    return f'<a href="{E(_url(rid))}" style="display:inline-block;background:{RED};color:#fff;font-weight:700;font-size:11.5px;padding:6px 9px;border-radius:6px;text-decoration:none;white-space:nowrap;">{text}</a>'
+def _open(rid, text="Open →"):
+    return f'<a href="{E(_url(rid))}" style="display:inline-block;background:{RED};color:#fff;font-weight:700;font-size:11.5px;padding:6px 8px;border-radius:6px;text-decoration:none;white-space:nowrap;">{text}</a>'
 
 
 def _stage(s):
@@ -49,12 +49,12 @@ def _stage(s):
 
 def _deal_table(rows, cols, more=0, risk=False):
     """rows: list of dicts with deal,id,group,phone,stage,…  cols: list of (label, fn(row)->html)."""
-    th = "".join(f'<td style="padding:9px 8px;font-weight:700;">{c}</td>' for c, _ in cols)
+    th = "".join(f'<td style="padding:8px 6px;font-weight:700;">{c}</td>' for c, _ in cols)
     tr = ""
     for i, r in enumerate(rows):
         bg = "#FFF4F4" if risk else (SOFT if i % 2 else "#fff")
         tr += f'<tr style="background:{bg};">' + "".join(
-            f'<td valign="middle" style="padding:9px 8px;border-bottom:1px solid {LINE};">{fn(r)}</td>' for _, fn in cols) + '</tr>'
+            f'<td valign="middle" style="padding:8px 6px;border-bottom:1px solid {LINE};">{fn(r)}</td>' for _, fn in cols) + '</tr>'
     if more:
         tr += f'<tr><td colspan="{len(cols)}" style="padding:9px 8px;color:{GREY};font-size:12px;">+ {more} more in Zoho CRM</td></tr>'
     return (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="tbl" style="font-size:12.5px;border:1px solid {LINE};border-radius:8px;border-collapse:separate;overflow:hidden;">'
@@ -247,7 +247,7 @@ def filing_email(d):
     if d["misses"]:
         cols = [("Client", _deal_full),
                 ("Assigned", lambda r: f'<span>{E(r["assigned"])}</span><div style="font-size:11px;color:{RED};font-weight:800;">{r["hours"]} h ago</div>'),
-                ("", lambda r: _open(r["id"], "Update stage →"))]
+                ("", lambda r: _open(r["id"], "Update →"))]
         body += section(h(f"🚨 Serious miss – stage not updated within 24 hours ({len(d['misses'])})", RED) +
                         alert(f'<b style="color:{RED};">{rule}</b> These deals are still before Document Request after 24 hours. '
                               f'Call each client today, then change the stage in Zoho CRM.' + (' Each one is recorded as a serious miss.' if not four else '')) +
@@ -257,7 +257,7 @@ def filing_email(d):
     if d["due_soon"]:
         cols = [("Client", _deal_full),
                 ("Time left", lambda r: f'<b style="color:{AMBER};white-space:nowrap;">{r["hours_left"]} h left</b>'),
-                ("", lambda r: _open(r["id"], "Update stage →"))]
+                ("", lambda r: _open(r["id"], "Update →"))]
         body += section(h(f"⏳ Newly assigned – move to Document Request before 24 hours ({len(d['due_soon'])})", AMBER) +
                         _deal_table(d["due_soon"][:15], cols, max(0, len(d["due_soon"]) - 15)))
 
@@ -276,7 +276,7 @@ def filing_email(d):
     if G:
         cols = [("Deal", lambda r: f'<a href="{E(_url(r["id"]))}" style="color:{DARK_LINK};font-weight:700;text-decoration:none;">{E(r["deal"])}</a>'),
                 ("Empty fields", lambda r: f'<span style="color:{RED};font-weight:700;">{E(", ".join(r["missing"]))}</span>'),
-                ("", lambda r: _open(r["id"], "Fill in →"))]
+                ("", lambda r: _open(r["id"], "Fill →"))]
         body += section(h(f"📝 Fill in the missing fields ({len(G)} deal{'s' if len(G) != 1 else ''})", RED) + alert(gap_txt)
                         + '<div style="height:10px;"></div>' + _deal_table(G[:15], cols, max(0, len(G) - 15)))
     else:
@@ -294,4 +294,8 @@ def filing_email(d):
                     f'reply to this email today and it will be corrected.</p>' + SIGN, "6px 28px 4px")
     title = "Filing 4 PM Reminder" if four else "Filing Daily Report"
     sub = f'{E(u["full_name"])} · {E(d["date_label"])}'
-    return shell(title, sub, body)
+    html = shell(title, sub, body)
+    # Zoho Mail strips the @media rules, so make the base layout fit a 360 px phone on its own (13 Dec 2026)
+    html = html.replace("padding:22px 28px 6px", "padding:22px 14px 6px").replace("padding:6px 28px 4px", "padding:6px 14px 4px")
+    html = html.replace("padding:4px 28px 6px", "padding:4px 14px 6px")
+    return html
