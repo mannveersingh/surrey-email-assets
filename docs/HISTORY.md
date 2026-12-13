@@ -220,6 +220,11 @@ all test emails to mannveer@surreyic.com first.
 `filing` / `filing4pm`, workflow jobs `filing` / `filing-4pm`, pg_cron 10:00 & 4:00 PM IST, Supabase `filing_targets`
 + dashboard tab `/filing-targets`. Test emails sent to Mannveer only.
 
+**Later the same night (Mannveer):** due amount = NOC balance; time on Zoho Forms / CRM / WorkDrive; email to all officers
+even without check-in/out; fully responsive (desktop layout on phones, every detail visible); CC Ratika too; tell them to
+update every field on every deal; a plan of which clients cover the target; Hold deals left out; strict but motivating
+check-in/out wording. All done (AGENTS §4b); Forms/WorkDrive need new Zoho permissions.
+
 **Open questions to Mannveer:** count CAD/GBP payments (convert?) · count instalments SP 2/3/4? · target per officer
 (assumed) or whole team? · assigned-time rule OK? · when to switch `filing.live: true`.
 

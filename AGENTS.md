@@ -71,8 +71,8 @@ add a section to it at the end of every session.
 | Branch report – Surrey Canada (Jasmine) | CC Boota Sir + Gurjot Sir | 9:30 AM PT run | same | same |
 | 3 PM pending reminder – Canada | each staff | 3:00 PM PT | 4:00 PM PT | 3:05 PM PT |
 | Boss report | bsidhu@surreyic.com, gsidhu@surreyic.ca | 6:00 PM PT | 7:30 & 8:30 PM PT | 6:05 PM PT |
-| **Filing daily report – India** (§4b) | each filing officer, CC charan@surreyic.ca | – (GitHub only) | 10:00 AM IST (`job=filing`) | – |
-| **Filing 4 PM reminder – India** (§4b) | each filing officer, CC charan@surreyic.ca | – (GitHub only) | 4:00 PM IST (`job=filing-4pm`) | – |
+| **Filing daily report – India** (§4b) | each filing officer, CC charan@surreyic.ca + ratika@surreyic.ca | – (GitHub only) | 10:00 AM IST (`job=filing`) | – |
+| **Filing 4 PM reminder – India** (§4b) | each filing officer, CC charan@surreyic.ca + ratika@surreyic.ca | – (GitHub only) | 4:00 PM IST (`job=filing-4pm`) | – |
 
 Claude.ai task IDs: India 9:30 `trig_01HbcbTNbaHUjJXHrJQCUXMT` · Canada 9:30 `trig_01SnPriXuiu5cMZ12dUm85T8` ·
 India 3 PM `trig_01TBfgXqeYbfzTWFqaS5D74u` · Canada 3 PM `trig_01GpdnEqUGuA6vNkg1MuC341` · Boss `trig_013LSrkGx7rNbYvb1RS7wiDA` ·
@@ -184,6 +184,13 @@ the real To/CC), even when TEST_MODE=0. Mannveer switches to `true` himself when
 - **24-hour rule**: deal still in `filing.before_document_request` stages more than 24 h after it was assigned = serious miss.
   Assigned time = newest Owner change or Stage→Caseworker Assigned in the Zoho Timeline API (`zoho.timeline`), else Created_Time.
 - Public logs print only counts (no amounts, names or phones).
+- Mannveer 13 Dec (night): **due = `NOC_Balance`** (> 0 only) · **Hold deals are never counted or listed**
+  (`filing.never_count_stages`) · CC **Charan + Ratika** · email goes to **every** officer, also without check-in
+  (strict "check-in/out is compulsory" box, encouraging tone) · 🧭 plan = fewest clients whose NOC balance covers today's need
+  (10 AM: max(daily target, month pace); 4 PM: what is left today) · 📝 deals with empty Group code / NOC balance / currency /
+  phone · ⏱ time across Zoho apps: CRM measured from saved work (deal & contact updates, notes, calls, tasks); **Forms and
+  WorkDrive show "Being connected"** until the Zoho Self Client token gets WorkDrive + Forms read scopes (Mannveer to add).
+  Every table is max 3 columns so it fits a 360 px phone with the desktop layout.
 
 ## 5. Definitions (must match the runbook)
 

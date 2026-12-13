@@ -55,6 +55,14 @@ def amount(d):
         return 0.0
 
 
+def due(d):
+    """Amount still to collect = NOC_Balance (Mannveer 13 Dec 2026). Zero or negative = nothing due."""
+    try:
+        return max(0.0, float(d.get("NOC_Balance") or 0))
+    except (TypeError, ValueError):
+        return 0.0
+
+
 def phone(d):
     return (d.get("Contact_Name.Mobile") or d.get("Contact_Name.Phone") or "").strip()
 
@@ -115,7 +123,7 @@ def team(cfg, z):
 def collections(z, ids, a, b):
     """Confirmed second payments of these owners between dates a and b (inclusive)."""
     own = ",".join(f"'{i}'" for i in ids)
-    return z.coql("select Deal_Name, Owner, Stage, Group_Code, Second_Payment2, Payment_Currency, Second_Payment_Date_Confirmation "
+    return z.coql("select Deal_Name, Owner, Stage, Group_Code, Second_Payment2, Payment_Currency, Second_Payment_Date_Confirmation, NOC_Balance "
                   f"from Deals where ((Owner in ({own}) and Second_Payment_Confermation = 'Yes') "
                   f"and Second_Payment_Date_Confirmation between '{a}' and '{b}')")
 
@@ -123,7 +131,7 @@ def collections(z, ids, a, b):
 def open_deals(z, ids, stages):
     own = ",".join(f"'{i}'" for i in ids)
     st = ",".join(f"'{s}'" for s in stages)
-    return z.coql("select Deal_Name, Owner, Stage, Group_Code, Second_Payment2, Payment_Currency, Second_Payment_Confermation, "
+    return z.coql("select Deal_Name, Owner, Stage, Group_Code, Second_Payment2, Payment_Currency, Second_Payment_Confermation, NOC_Balance, "
                   "Contact_Name.Phone, Contact_Name.Mobile, Created_Time, Modified_Time "
                   f"from Deals where (Owner in ({own}) and Stage in ({st}))")
 
@@ -141,6 +149,46 @@ def assigned_at(z, deal):
     except Exception as e:
         print("Timeline skipped for one deal:", type(e).__name__)
     return D.P(deal.get("Created_Time")), "created"
+
+
+def crm_activity(z, uid, a, b):
+    """Times of every saved CRM action by this officer between a and b (deal edits, notes, calls, tasks). Read-only."""
+    A, B = D.iso(a), D.iso(b)
+    q = lambda s: z.coql(s.replace("{U}", uid).replace("{A}", A).replace("{B}", B))
+    ev, kinds = [], {}
+    for name, sql, col in [
+            ("deal updates", "select Modified_Time from Deals where (Modified_By = '{U}' and Modified_Time between '{A}' and '{B}')", "Modified_Time"),
+            ("notes", "select Created_Time from Notes where (Created_By = '{U}' and Created_Time between '{A}' and '{B}')", "Created_Time"),
+            ("calls", "select Created_Time from Calls where (Created_By = '{U}' and Created_Time between '{A}' and '{B}')", "Created_Time"),
+            ("tasks", "select Created_Time from Tasks where (Created_By = '{U}' and Created_Time between '{A}' and '{B}')", "Created_Time"),
+            ("contact updates", "select Modified_Time from Contacts where (Modified_By = '{U}' and Modified_Time between '{A}' and '{B}')", "Modified_Time")]:
+        try:
+            rows = q(sql)
+        except Exception as e:
+            print("CRM activity part skipped:", name, type(e).__name__); rows = []
+        kinds[name] = len(rows)
+        ev += [D.P(r[col]) for r in rows if r.get(col)]
+    return ev, kinds
+
+
+MISSING_FIELDS = [("Group_Code", "Group code"), ("NOC_Balance", "NOC balance"), ("Payment_Currency", "Payment currency")]
+
+
+def missing_fields(d):
+    out = [lab for f, lab in MISSING_FIELDS if d.get(f) in (None, "", "-None-")]
+    if not phone(d):
+        out.append("Client phone (contact)")
+    return out
+
+
+def plan(opps, need):
+    """Shortest list of clients whose NOC balance covers `need` (biggest balances first, Second Payment Request first)."""
+    pick, tot = [], 0.0
+    for o in sorted(opps, key=lambda r: (r["stage"] != "Second Payment Request", -r["amount"])):
+        if tot >= need:
+            break
+        pick.append(o); tot += o["amount"]
+    return pick, tot
 
 
 # ------------------------------------------------------------------ build one officer's data
@@ -162,9 +210,11 @@ def build(cfg, z, mode, users):
         d -= timedelta(days=1)
     six = six[::-1]
     lo = min(first, six[0])
-    paid = collections(z, ids, lo.isoformat(), today.isoformat())
-    opp = [x for x in open_deals(z, ids, f["collect_from_stages"]) if x.get("Second_Payment_Confermation") != "Yes"]
-    early = open_deals(z, ids, f["before_document_request"])
+    skip = set(f.get("never_count_stages") or [])   # Hold = client not paying for a reason → never counted or listed
+    paid = [x for x in collections(z, ids, lo.isoformat(), today.isoformat()) if x.get("Stage") not in skip]
+    opp = [x for x in open_deals(z, ids, f["collect_from_stages"]) if due(x) > 0 and x.get("Stage") not in skip]
+    early = [x for x in open_deals(z, ids, f["before_document_request"]) if x.get("Stage") not in skip]
+    act_a, act_b = D.day_window(cfg["offices"]["india"]["tz"], rday.isoformat())
     att = D.attendance_detail(z, cfg, rday.isoformat(), users)
 
     # month end / days left (after the report day for the 10 AM email; including today for the 4 PM email)
@@ -189,9 +239,10 @@ def build(cfg, z, mode, users):
 
         # where to collect
         o = [x for x in opp if (x.get("Owner") or {}).get("id") == uid]
-        o.sort(key=lambda x: (x.get("Stage") != "Second Payment Request", -amount(x)))
+        o.sort(key=lambda x: (x.get("Stage") != "Second Payment Request", -due(x)))
         opps = [{"deal": x.get("Deal_Name") or "Deal", "id": x["id"], "group": x.get("Group_Code") or "–", "phone": phone(x),
-                 "stage": x.get("Stage"), "amount": amount(x), "currency": x.get("Payment_Currency")} for x in o]
+                 "stage": x.get("Stage"), "amount": due(x), "currency": x.get("Payment_Currency"),
+                 "missing": missing_fields(x)} for x in o]
 
         # 24-hour stage rule
         misses, soon = [], []
@@ -210,6 +261,25 @@ def build(cfg, z, mode, users):
                 soon.append(row)          # still inside 24 h – must be moved before the time runs out
         misses.sort(key=lambda r: -r["hours"]); soon.sort(key=lambda r: -r["hours"])
 
+        # deals with empty important fields (opportunities + newly assigned)
+        mine_open = [x for x in o] + [x for x in early if (x.get("Owner") or {}).get("id") == uid]
+        gaps = [{"deal": x.get("Deal_Name") or "Deal", "id": x["id"], "missing": missing_fields(x)} for x in mine_open]
+        gaps = [g for g in gaps if g["missing"]]
+
+        # what is needed today and which clients cover it
+        need_today = max(0.0, daily - collected) if mode == "4pm" else daily
+        per_day = math.ceil(pending / days_left) if days_left and pending else 0
+        need = max(need_today, per_day if mode == "daily" else 0)
+        pick, pick_tot = plan(opps, need)
+
+        # time in Zoho apps (CRM measured from saved work; Forms / WorkDrive need extra Zoho permission – see AGENTS §4b)
+        a_end = min(act_b, now) if mode == "4pm" else act_b
+        ev, kinds = crm_activity(z, uid, act_a, a_end)
+        apps = [{"name": "CRM", "minutes": sorted(e.astimezone(tz).hour * 60 + e.astimezone(tz).minute for e in ev),
+                 "detail": ", ".join(f"{v} {k}" for k, v in kinds.items() if v) or "No saved CRM work"},
+                {"name": "Forms", "minutes": [], "status": "na", "note": "Being connected – will show from the next update"},
+                {"name": "WorkDrive", "minutes": [], "status": "na", "note": "Being connected – will show from the next update"}]
+
         out[uid] = {
             "user": u, "mode": mode, "report_day": rday.isoformat(), "date_label": rday.strftime("%A, %d %b %Y"),
             "month_label": rday.strftime("%B %Y"), "attendance": att.get(uid),
@@ -223,6 +293,8 @@ def build(cfg, z, mode, users):
             "monthly_target": monthly, "mtd": mtd, "month_pending": pending, "days_left": days_left,
             "per_day_needed": math.ceil(pending / days_left) if days_left and pending else 0,
             "trend": trend, "opportunities": opps, "misses": misses, "due_soon": soon,
+            "need": need, "plan": pick, "plan_total": pick_tot, "pipeline_due": sum(x["amount"] for x in opps),
+            "gaps": gaps, "apps": apps,
         }
     return out
 
@@ -248,9 +320,7 @@ def run(args, cfg, z, send, label, mode):
     try:
         for uid, d in data.items():
             u = d["user"]
-            absent = (d["attendance"] or {}).get("status", "").lower().startswith(("absent", "leave", "holiday"))
-            if mode == "daily" and absent and not d["collected"]:
-                print("Absent on report day, no collection – no filing email:", uid); continue
+            # Mannveer 13 Dec: every officer gets the email, also without check-in / check-out (the email asks why)
             html = FE.filing_email(d)
             if mode == "daily":
                 key, subj = f"filing:{d['report_day']}:{uid}", f"Filing Daily Report – {u['full_name']} – {label(d['report_day'])}"

@@ -3,7 +3,7 @@ Built from the same pieces as every other Surrey email (shell, kpis, attendance 
 same red brand, header and weekly theme. Data comes from filing.py; see that file for every rule.
 """
 from email_engine import (E, CRM_BASE, RED, DEEP, GREY, LINE, SOFT, GREEN, AMBER, GRAD, FONT, PINK,
-                          shell, kpis, h, section, badge, alert, numbered, attendance_block, _medal)
+                          shell, kpis, h, section, badge, alert, numbered, attendance_block, _medal, multi_app_time)
 from filing import inr
 
 SIGN = ('<p style="margin:10px 0 22px;font-size:13px;">Regards,<br><b>Mannveer Singh</b><br>'
@@ -11,9 +11,14 @@ SIGN = ('<p style="margin:10px 0 22px;font-size:13px;">Regards,<br><b>Mannveer S
 
 
 def _k(x):
-    """Short amount for the small KPI cards: ₹45,000 / ₹3.10 L."""
+    """Short amount for the small KPI cards (fits a phone): ₹45K / ₹3.1L. Exact amounts are shown below."""
     x = float(x or 0)
-    return f"₹{x/100000:.2f} L" if x >= 100000 else inr(x)
+    if x >= 100000:
+        return f"₹{x/100000:.2f}L".replace(".00L", "L")
+    if x >= 1000:
+        k = x / 1000
+        return f"₹{k:.0f}K" if abs(k - round(k)) < 0.05 else f"₹{k:.1f}K"
+    return inr(x)
 
 
 def _url(rid):
@@ -34,7 +39,7 @@ def _phone(p):
 
 
 def _open(rid, text="Open deal →"):
-    return f'<a href="{E(_url(rid))}" style="display:inline-block;background:{RED};color:#fff;font-weight:700;font-size:11.5px;padding:6px 10px;border-radius:6px;text-decoration:none;white-space:nowrap;">{text}</a>'
+    return f'<a href="{E(_url(rid))}" style="display:inline-block;background:{RED};color:#fff;font-weight:700;font-size:11.5px;padding:6px 9px;border-radius:6px;text-decoration:none;white-space:nowrap;">{text}</a>'
 
 
 def _stage(s):
@@ -62,6 +67,13 @@ def _deal_cell(r):
 
 
 DARK_LINK = "#1F2937"
+
+
+def _deal_full(r):
+    """Deal name + group code + phone + stage in one cell, so every table has max 3 columns (fits a 360 px phone)."""
+    return (_deal_cell(r) +
+            (f'<div style="font-size:12px;margin-top:3px;">{_phone(r.get("phone"))}</div>' if "phone" in r else "") +
+            (f'<div style="margin-top:4px;">{_stage(r.get("stage"))}</div>' if r.get("stage") else ""))
 
 
 def _hero(d):
@@ -163,11 +175,16 @@ def filing_email(d):
                         f'<span style="font-size:12px;font-weight:800;color:{col};">{pct:.0f}%</span></div>' + _bar(pct, col)
                         + (alert(f'<b style="color:{RED};">If today ends below {inr(tg)}, it will be recorded as a serious miss in tomorrow\'s 10 AM report.</b> '
                                  f'Call the clients below now.') if not d["met"] else alert("<b>Daily target achieved – well done.</b>", "green")))
-    if d.get("attendance"):
-        body += section(attendance_block(d["attendance"]))
+    a = d.get("attendance") or {"status": "Not found", "first_in": "", "last_out": "", "worked": ""}
+    miss = not a.get("first_in") or not a.get("last_out")
+    rule = (f'<b style="color:{RED};">Check-in and check-out in Zoho People are compulsory every working day – no exceptions.</b> '
+            + ('A missing record counts as a serious miss, and repeated misses will be reported to management. '
+               'It takes ten seconds – check in when you arrive and check out before you leave, and your hard work is counted.' if miss else
+               'Thank you for recording both times correctly – keep doing it every day.'))
+    body += section(attendance_block(a, strict=True) + '<div style="height:10px;"></div>' + alert(rule, "red" if miss else "green"))
 
     if d["collections"]:
-        cols = [("Deal / group code", _deal_cell), ("Stage", lambda r: _stage(r["stage"])),
+        cols = [("Client", lambda r: _deal_cell(r) + f'<div style="margin-top:4px;">{_stage(r["stage"])}</div>'),
                 ("Amount", lambda r: f'<b style="color:{GREEN};white-space:nowrap;">{inr(r["amount"])}</b>'), ("", lambda r: _open(r["id"], "Open →"))]
         body += section(h(f"✅ Second payments collected {'today' if four else 'yesterday'} ({len(d['collections'])})", GREEN)
                         + _deal_table(d["collections"], cols))
@@ -182,28 +199,47 @@ def filing_email(d):
         body += section(_month(d))
         body += section(_trend(d))
 
+    # how to reach the target – exact clients
+    if d["need"] > 0:
+        P_ = d["plan"]
+        if P_:
+            cols = [("Client", _deal_full),
+                    ("NOC balance", lambda r: f'<b style="color:{GREEN};white-space:nowrap;">{inr(r["amount"])}</b>'), ("", lambda r: _open(r["id"], "Open →"))]
+            enough = d["plan_total"] >= d["need"]
+            body += section(h(f"🧭 Your plan: how to collect {inr(d['need'])} {'before you leave' if four else 'today'}") +
+                            f'<p style="margin:0 0 10px;font-size:13.5px;line-height:1.6;color:#374151;">'
+                            + (f'Collect from these <b>{len(P_)} client{"s" if len(P_) != 1 else ""}</b> and you reach <b>{inr(d["plan_total"])}</b> – '
+                               f'enough for {"the rest of today" if four else "today’s target"}. Call them first, in this order, and confirm the payment in CRM the same day.'
+                               if enough else
+                               f'All your open balances together are <b>{inr(d["plan_total"])}</b> – less than you need. Call every client below today, '
+                               f'and move clients waiting at <b>Application in process</b> forward so their second payment becomes due.')
+                            + '</p>' + _deal_table(P_, cols))
+        else:
+            body += section(h("🧭 Your plan to reach the target", RED) + alert(
+                '<b>You have no client with an NOC balance due at Second Payment Request or Application in process.</b> '
+                'Move your active files forward (documents → forms → application) so second payments become due, and make sure '
+                'the NOC balance is filled in on every deal.'))
+
     # where to collect
     O = d["opportunities"]
     if O:
-        cols = [("Deal / group code", _deal_cell), ("Client phone", lambda r: _phone(r["phone"])),
-                ("Stage", lambda r: _stage(r["stage"])),
-                ("Due", lambda r: f'<b style="white-space:nowrap;">{inr(r["amount"]) if r["amount"] and r.get("currency") in (None, "", "-None-", "Indian Rupee") else ("–" if not r["amount"] else E(str(round(r["amount"]))) + " " + E(r.get("currency") or ""))}</b>'),
+        cols = [("Client", _deal_full),
+                ("NOC balance due", lambda r: f'<b style="white-space:nowrap;">{inr(r["amount"])}</b>'),
                 ("", lambda r: _open(r["id"]))]
-        due = sum(r["amount"] for r in O if r.get("currency") in (None, "", "-None-", "Indian Rupee"))
+        due = sum(r["amount"] for r in O)
         body += section(h(f"🎯 Collect from these clients {'before you leave' if four else 'today'} ({len(O)})") +
                         f'<p style="margin:0 0 10px;font-size:13px;color:#374151;">Open deals at <b>Second Payment Request</b> or <b>Application in process</b> '
-                        f'with the second payment not yet confirmed' + (f' – about <b>{inr(due)}</b> in total.' if due else '.') +
+                        f'with an <b>NOC balance</b> still due' + (f' – <b>{inr(due)}</b> in total.' if due else '.') +
                         ' Start with <b>Second Payment Request</b>.</p>' + _deal_table(O[:15], cols, max(0, len(O) - 15)))
     else:
-        body += section(h("🎯 Collect from these clients") + f'<p style="margin:0;font-size:13px;color:{GREY};">No open deal at Second Payment Request or Application in process.</p>')
+        body += section(h("🎯 Collect from these clients") + f'<p style="margin:0;font-size:13px;color:{GREY};">No open deal at Second Payment Request or Application in process with an NOC balance due. Hold deals are not counted.</p>')
 
     # 24-hour stage rule
     rule = ('Every deal assigned to you must be contacted and moved to <b>Document Request</b> (or a later stage) '
             '<b>within 24 hours</b> of being assigned.')
     if d["misses"]:
-        cols = [("Deal / group code", _deal_cell), ("Client phone", lambda r: _phone(r["phone"])),
-                ("Stage now", lambda r: _stage(r["stage"])),
-                ("Assigned", lambda r: f'<span style="white-space:nowrap;">{E(r["assigned"])}</span><div style="font-size:11px;color:{RED};font-weight:800;">{r["hours"]} h ago</div>'),
+        cols = [("Client", _deal_full),
+                ("Assigned", lambda r: f'<span>{E(r["assigned"])}</span><div style="font-size:11px;color:{RED};font-weight:800;">{r["hours"]} h ago</div>'),
                 ("", lambda r: _open(r["id"], "Update stage →"))]
         body += section(h(f"🚨 Serious miss – stage not updated within 24 hours ({len(d['misses'])})", RED) +
                         alert(f'<b style="color:{RED};">{rule}</b> These deals are still before Document Request after 24 hours. '
@@ -212,18 +248,40 @@ def filing_email(d):
     else:
         body += section(h("🚨 24-hour stage rule", GREEN) + f'<p style="margin:0;font-size:13px;color:{GREEN};font-weight:700;">✔ Every assigned deal was moved to Document Request or later within 24 hours.</p>')
     if d["due_soon"]:
-        cols = [("Deal / group code", _deal_cell), ("Client phone", lambda r: _phone(r["phone"])),
-                ("Stage now", lambda r: _stage(r["stage"])),
+        cols = [("Client", _deal_full),
                 ("Time left", lambda r: f'<b style="color:{AMBER};white-space:nowrap;">{r["hours_left"]} h left</b>'),
                 ("", lambda r: _open(r["id"], "Update stage →"))]
         body += section(h(f"⏳ Newly assigned – move to Document Request before 24 hours ({len(d['due_soon'])})", AMBER) +
                         _deal_table(d["due_soon"][:15], cols, max(0, len(d["due_soon"]) - 15)))
 
+    # time in Zoho apps
+    t = {"tz": "India time", "apps": d["apps"]}
+    track = multi_app_time(t).replace("CRM updates, notes, calls and deals, and Zoho Sign agreements sent", "CRM deal and contact updates, notes, calls and tasks")
+    body += section(h("⏱ Your time across Zoho apps – CRM · Forms · WorkDrive") +
+                    f'<p style="margin:0 0 10px;font-size:13px;color:#374151;">Your work in Zoho is tracked every day. '
+                    f'Save your work in CRM as you go – updates that are not saved do not count.</p>' + track)
+
+    # update every field
+    G = d["gaps"]
+    gap_txt = ('<b>Update every field on every deal.</b> Stage, NOC balance, second payment amount, payment confirmation and date, '
+               'payment currency, group code and the client’s phone must always be correct in Zoho CRM. '
+               'This email is built only from CRM – if a field is empty or wrong, your work and your collection do not show.')
+    if G:
+        cols = [("Deal", lambda r: f'<a href="{E(_url(r["id"]))}" style="color:{DARK_LINK};font-weight:700;text-decoration:none;">{E(r["deal"])}</a>'),
+                ("Empty fields", lambda r: f'<span style="color:{RED};font-weight:700;">{E(", ".join(r["missing"]))}</span>'),
+                ("", lambda r: _open(r["id"], "Fill in →"))]
+        body += section(h(f"📝 Fill in the missing fields ({len(G)} deal{'s' if len(G) != 1 else ''})", RED) + alert(gap_txt)
+                        + '<div style="height:10px;"></div>' + _deal_table(G[:15], cols, max(0, len(G) - 15)))
+    else:
+        body += section(h("📝 Deal fields", GREEN) + alert(gap_txt + ' <b>Your open deals have no empty key fields – well done.</b>', "green"))
+
     todo = [f"Collect at least <b>{inr(tg)}</b> in confirmed second payments today" +
             (f" (to stay on the monthly pace you need <b>{inr(d['per_day_needed'])}</b>)." if d["per_day_needed"] > tg else "."),
             "Call every client in the <b>Second Payment Request</b> list first, then <b>Application in process</b>.",
+            "Check in and check out in Zoho People – it is compulsory every day.",
             "Make sure every payment received has <b>Second Payment Confirmation = Yes</b> and the confirmation date in CRM – only confirmed payments count.",
-            "Move every newly assigned deal to <b>Document Request</b> within 24 hours."]
+            "Move every newly assigned deal to <b>Document Request</b> within 24 hours.",
+            "Keep every field on every deal up to date (NOC balance, stage, payment details, group code, phone)."]
     body += section(h("✅ What to do today") + numbered(todo))
     body += section(f'<p style="margin:0;font-size:13px;color:#374151;">If anything here is wrong (for example a payment received but not yet confirmed in CRM), '
                     f'reply to this email today and it will be corrected.</p>' + SIGN, "6px 28px 4px")

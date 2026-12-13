@@ -129,7 +129,7 @@ occasions:                  # date: greeting (add more any time)
 # below are only the fallback if Supabase cannot be read.
 filing:
   live: false                      # false = every filing email goes ONLY to mannveer@surreyic.com marked [TEST]
-  cc: "charan@surreyic.ca"
+  cc: "charan@surreyic.ca,ratika@surreyic.ca"   # Mannveer 13 Dec: CC Charan + Ratika
   members:                         # Zoho CRM user ids (deal Owner = filing officer)
     "1126240000001780001": "bavneet@surreyic.ca"      # Bavneet Kaur
     "1126240000002033001": "charu@surreyic.ca"        # Charu
@@ -144,4 +144,5 @@ filing:
   before_document_request: ["Qualification", "Initial Contact", "Signed Agreement", "Initial Pay", "Needs Analysis",
                             "Signed Agreement & Payment Received", "Caseworker Assigned"]
   # Where today's money can come from: open deals at these stages whose second payment is not yet confirmed.
+  never_count_stages: [Hold]       # Mannveer 13 Dec: Hold = client not paying for a reason → left out everywhere
   collect_from_stages: ["Second Payment Request", "Application in process"]

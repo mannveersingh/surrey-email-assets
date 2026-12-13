@@ -196,7 +196,7 @@ def link_table(head, rows, more=0):
 LEVEL_TXT = {0:"REMINDER", 1:"WARNING 1", 2:"WARNING 2", 3:"WARNING 3", 4:"FINAL WARNING", 5:"MANAGEMENT REVIEW"}
 
 
-APP_COL = {"CRM":"#C8102E","Cliq":"#2563EB","Sign":"#D97706","WorkDrive":"#15803D","Mail":"#7C3AED"}
+APP_COL = {"CRM":"#C8102E","Cliq":"#2563EB","Sign":"#D97706","WorkDrive":"#15803D","Mail":"#7C3AED","Forms":"#0E7490"}
 def _hm(m): hh,mm=divmod(int(m),60); return f'{(hh-1)%12+1}:{mm:02d} {"AM" if hh<12 else "PM"}'
 def _dur(m): m=int(m); return f'{m//60}h {m%60:02d}m' if m>=60 else f'{m}m'
 def multi_app_time(t):
