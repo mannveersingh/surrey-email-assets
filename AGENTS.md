@@ -204,8 +204,12 @@ the real To/CC), even when TEST_MODE=0. Mannveer switches to `true` himself when
   format "Good Evening, Sir / Today Received Payment / Total Submitted File / <Name> Payment – / File –" (order Lovepreet,
   Charu, Nisha, Priya, Bavneet, Vaishali). Files = Stage changed to "File Submitted." that day (Zoho timeline).
 - Phone: filing emails pass `filing_engine._fit()` (smaller side padding + KPI font) and fit 360 px in all 6 weekly looks
-  even without @media. Staff emails are ~369 px and branch/boss reports 496/670 px without @media (wide 8–10 column tables) –
-  redesign pending, Mannveer to approve a preview first because they are live.
+- Phone (14 Dec): every email goes through `email_engine.phone_safe()` (inside `shell()`): wide data tables (`class="tbl…"`)
+  scroll sideways inside the email (`width:0;min-width:100%` wrapper). All 28 templates fit 360/390 px with or without
+  @media; desktop stays pixel-identical. Check: render templates/previews/**/*.html at 360 px – scrollWidth must be 360.
+- **LIVE since 14 Dec 2026 00:55** (`filing.live: true`, Mannveer). [TEST] sends are stored as `test:<key>` in sent_log so they
+  never block a real send. Head email subject: "Filing Head Daily Report – Team Performance & Actions – <date>".
+  Caseworker list = Office_Location Ludhiana/Karnal only (Canada never listed).
 
 ## 5. Definitions (must match the runbook)
 

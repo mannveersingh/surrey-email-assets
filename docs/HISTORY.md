@@ -242,6 +242,12 @@ deals without caseworker, issues + solutions, check-in; 5:50 PM WhatsApp-ready s
 audit everything, all responsive. **Done:** see AGENTS §4b; tests to Mannveer only. Evening test for 12 Dec matched Zoho
 (₹45,000: 6926 ₹25,000 + 7465 ₹20,000; files 7363, 7397, 7463, 7323, k-7324). **Open:** branch/boss phone layout.
 
+## Session 14 Dec 2026 (00:49) – GO LIVE filing
+Mannveer: caseworker list only Ludhiana/Karnal (not Canada), change the head email subject, then make it live; make sure
+repo, Supabase, dashboard, all templates responsive and Actions are fine. Done: filing.live true; test keys moved to
+`test:` in worker_state.sent_log (38 entries renamed, none deleted); phone_safe() for every template; 4 filing previews;
+live-settings dry run OK (6 officers + head, LIVE).
+
 **Open questions to Mannveer:** count CAD/GBP payments (convert?) · count instalments SP 2/3/4? · target per officer
 (assumed) or whole team? · assigned-time rule OK? · when to switch `filing.live: true`.
 
