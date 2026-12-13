@@ -104,8 +104,8 @@ def team(cfg, z):
     out = []
     for u in z.users():
         if u["id"] in members and u.get("status") == "active":
-            out.append({"id": u["id"], "full_name": (u.get("full_name") or "").strip(" ."),
-                        "first_name": (u.get("first_name") or u.get("full_name") or "").split()[0].strip(" ."),
+            out.append({"id": u["id"], "full_name": " ".join(w[:1].upper() + w[1:] for w in (u.get("full_name") or "").strip(" .").split()),
+                        "first_name": (u.get("first_name") or u.get("full_name") or "").split()[0].strip(" .").capitalize(),
                         "email": (u.get("email") or members[u["id"]]).lower()})
     # a member missing from Zoho users (renamed / inactive) is simply skipped – printed as a count only
     print(f"Filing team: {len(out)} of {len(members)} active in Zoho")
