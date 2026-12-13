@@ -230,6 +230,11 @@ Self Client code generated (read-only WorkDrive + Forms), swapped through Supaba
 `zoho_apps_refresh_token` (main token untouched). Mannveer had to sign in and copy the code (the extension may not read it).
 Next: per-officer WorkDrive activity + a working Forms scope, then show both in the filing email.
 
+**Correction (23:34):** the ₹5,28,000 is the target for **11–20 Dec**, not monthly; ₹66,000 per working day. Supabase
+`filing_targets` now has periods (start_date, end_date, period_target – migration 0008); email shows a "Target period" card;
+dashboard tab Filing targets sets periods. Emails also made to fit a 360 px phone without @media (Zoho Mail drops it).
+Workflow got a manual `force` input for re-tests.
+
 **Open questions to Mannveer:** count CAD/GBP payments (convert?) · count instalments SP 2/3/4? · target per officer
 (assumed) or whole team? · assigned-time rule OK? · when to switch `filing.live: true`.
 
