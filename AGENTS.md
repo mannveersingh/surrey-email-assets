@@ -278,6 +278,16 @@ ZohoForms.api.forms.READ + ZohoForms.api.records.READ. **Forms works**: `zoho.fo
 by ADDED_EMAILID. **WorkDrive per-person activity is NOT available by API** (another member's recentfiles = 401 R008),
 so the email shows "Tracked by management in WorkDrive reports". The main `zoho_refresh_token` was NOT changed.
 
+### Security of this PUBLIC repo (checked 14 Dec 2026)
+Public on purpose: GitHub Actions minutes are free and unlimited only for public repos (this repo uses roughly
+1,500–2,500 min/month – more than the 2,000 free minutes of a private repo). Safe because: no secret is in any file or in
+git history (scanned); GitHub secret scanning + push protection are ON; no workflow runs on pull_request, so outsiders'
+pull requests/forks can never run with our secrets; self-heal only reacts to runs of THIS repo; Action logs print counts
+only; all Supabase tables have RLS (only signed-in admins / the AI reader role see data; `anon` sees nothing).
+Owner-only settings to keep (GitHub → Settings): Actions → "Require approval for all outside collaborators";
+Workflow permissions → "Read repository contents"; Rules → main: block force pushes + deletion; Code security →
+Dependabot alerts ON. Never add a `pull_request_target` trigger.
+
 ## 9. How to change common things (where to edit)
 
 | Change | Edit | Also update |

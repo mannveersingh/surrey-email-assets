@@ -240,7 +240,7 @@ Workflow got a manual `force` input for re-tests.
 Charnjeet Kaur, filing head India): 10 AM (CC Ludhiana BM) with team data, warnings, extra effort, retained Ludhiana/Karnal
 deals without caseworker, issues + solutions, check-in; 5:50 PM WhatsApp-ready summary (payments + submitted files);
 audit everything, all responsive. **Done:** see AGENTS §4b; tests to Mannveer only. Evening test for 12 Dec matched Zoho
-(₹45,000: 6926 ₹25,000 + 7465 ₹20,000; files 7363, 7397, 7463, 7323, k-7324). **Open:** branch/boss phone layout.
+(payments and the 5 submitted files matched Zoho exactly). **Open:** branch/boss phone layout.
 
 ## Session 14 Dec 2026 (00:49) – GO LIVE filing
 Mannveer: caseworker list only Ludhiana/Karnal (not Canada), change the head email subject, then make it live; make sure

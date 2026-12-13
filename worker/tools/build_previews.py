@@ -182,7 +182,7 @@ _opp = [{"deal": "7001 Sample Client A", "id": "1", "group": "7001", "phone": "+
 _miss = [{"deal": "7300 Sample New Client", "id": "3", "group": "7300", "phone": "+91 90000 00003", "stage": "Caseworker Assigned", "assigned": "11 Dec 2026, 10:34 AM", "hours": 70, "source": "history"}]
 _fd = dict(user={"id": "u1", "first_name": "Sample", "full_name": "Sample Officer"}, report_day="2026-12-12", date_label="Saturday, 12 Dec 2026",
            month_label="December 2026", attendance=_att, daily_target=66000.0, collected=40000.0, met=False, shortfall=26000.0,
-           collections=[{"deal": "6926 Sample Paid Client", "id": "4", "group": "6926", "stage": "Second Payment Received", "amount": 40000.0}],
+           collections=[{"deal": "9001 Sample Paid Client", "id": "4", "group": "9001", "stage": "Second Payment Received", "amount": 40000.0}],
            other_currency=[], monthly_target=528000.0, mtd=55000.0, month_pending=473000.0, days_left=6, per_day_needed=78834,
            period={"start": "11 Dec", "end": "20 Dec 2026", "days": 8, "label": "11–20 Dec 2026"},
            trend=[{"day": d, "date": f"{i} Dec", "amount": a} for i, (d, a) in enumerate(zip(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], [70000, 20000, 0, 90000, 15000, 40000]), 7)],
