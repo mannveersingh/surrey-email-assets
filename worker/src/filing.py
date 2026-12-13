@@ -325,7 +325,7 @@ def run(args, cfg, z, send, label, mode):
             if mode == "daily":
                 key, subj = f"filing:{d['report_day']}:{uid}", f"Filing Daily Report – {u['full_name']} – {label(d['report_day'])}"
             else:
-                key, subj = f"filing4pm:{today}:{uid}", f"Filing 4 PM Reminder – {u['full_name']} – {label(today.isoformat())}"
+                key, subj = f"filing4pm:{d['report_day']}:{uid}", f"Filing 4 PM Reminder – {u['full_name']} – {label(d['report_day'])}"
             res = send(z, cfg, key, u["email"], subj, html, cfg["filing"]["cc"], args, tz, u["full_name"])
             sent += res in ("sent", "test", "copy")
             if res == "sent" and mode == "daily":       # only a real live send is logged (future warnings)
