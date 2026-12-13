@@ -174,9 +174,10 @@ the real To/CC), even when TEST_MODE=0. Mannveer switches to `true` himself when
 - **Collected** = SUM `Second_Payment2` on Deals with **Owner = officer**, `Second_Payment_Confermation='Yes'`, counted on
   `Second_Payment_Date_Confirmation`. Indian Rupee (or empty currency) only; other currencies are listed, not added.
   Instalments (`SP_2/3/4_Inst`) are NOT counted (open question to Mannveer).
-- **Targets** from dashboard tab **Filing targets** (Supabase `filing_targets`, S-dashboard migration 0007): personal row beats
-  the team default (`staff_id` null); fallback `filing.fallback_*` (₹5,28,000 / ₹66,000). Month pending ÷ working days left
-  (Mon–Sat minus India holidays) = needed per day.
+- **Targets are per PERIOD** (Mannveer 13 Dec: **11–20 Dec 2026 = ₹5,28,000, ₹66,000 per working day**), set in dashboard tab
+  **Filing targets** (Supabase `filing_targets`: start_date, end_date, period_target, daily_target; migrations 0007+0008).
+  Personal row beats the team default (`staff_id` null). Period pending ÷ working days left (Mon–Sat minus India holidays)
+  = needed per day. No running period → only the daily fallback ₹66,000, no period card.
 - Daily ≥ target → green 🏆 "Well done"; below → red **SERIOUS MISS** (saved in `worker_state` → `filing_log.json` on live
   sends only, for future warnings – no warning level is changed).
 - **Where to collect**: open deals at `filing.collect_from_stages` with second payment not confirmed – deal link, client phone

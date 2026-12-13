@@ -137,7 +137,7 @@ filing:
     "1126240000002033005": "nisha@surreyic.ca"        # Nisha Kajal
     "1126240000002033009": "priya@surreyic.ca"        # Priya Kapoor
     "1126240000015564076": "vaishali@surreyic.com"    # Vaishali
-  fallback_monthly_target: 528000
+  fallback_monthly_target: 528000   # not used any more – targets are per period in the dashboard (13 Dec)
   fallback_daily_target: 66000
   # Deals still at one of these stages more than 24 hours after being assigned to the officer = serious miss
   # (the client must be contacted and the stage moved to "Document Request" or later within 24 hours).

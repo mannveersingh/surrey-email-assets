@@ -102,19 +102,26 @@ def _hero(d):
 
 
 def _month(d):
+    """Target-period card (name kept): e.g. 11–20 Dec 2026, ₹5,28,000."""
+    if not d.get("period"):
+        return ""
+    P = d["period"]
     tg, mtd, pend = d["monthly_target"], d["mtd"], d["month_pending"]
     pct = 100 * mtd / tg if tg else 0
     col = GREEN if pend <= 0 else (AMBER if pct >= 50 else RED)
     cell = lambda v, l, c: (f'<td align="center" style="padding:10px 4px;background:#fff;border:1px solid {LINE};border-radius:8px;{FONT}">'
                             f'<div style="font-size:17px;font-weight:800;color:{c};">{v}</div><div style="font-size:10.5px;color:{GREY};margin-top:2px;">{l}</div></td>')
     stats = (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="6" style="table-layout:fixed;margin-top:10px;"><tr>'
-             + cell(inr(mtd), "Collected this month", GREEN if mtd else GREY) + cell(inr(pend), "Still pending", RED if pend else GREEN)
-             + cell(str(d["days_left"]), "Working days left", DEEP) + cell(inr(d["per_day_needed"]), "Needed per day now", RED if d["per_day_needed"] > d["daily_target"] else DEEP)
+             + cell(_k(mtd), f"Collected since {P['start']}", GREEN if mtd else GREY) + cell(_k(pend), "Still pending", RED if pend else GREEN)
+             + cell(str(d["days_left"]), "Working days left", DEEP) + cell(_k(d["per_day_needed"]), "Needed per day now", RED if d["per_day_needed"] > d["daily_target"] else DEEP)
              + '</tr></table>')
-    note = ("Monthly target reached – every extra rupee now is a bonus for the team. Excellent work." if pend <= 0 else
-            f'To close {E(d["month_label"])} on target you now need <b>{inr(d["per_day_needed"])} per working day</b>'
-            + (f' – more than the normal {inr(d["daily_target"])}, because earlier days were short.' if d["per_day_needed"] > d["daily_target"] else '.'))
-    return (h(f"📅 Monthly target – {E(d['month_label'])}") +
+    note = ("Target reached for this period – every extra rupee now is a bonus for the team. Excellent work." if pend <= 0 else
+            ("The target period ends today. " if not d["days_left"] else
+             f'To reach {inr(tg)} by {E(P["end"])} you now need <b>{inr(d["per_day_needed"])} per working day</b>'
+            + (f' – more than the normal {inr(d["daily_target"])}, because earlier days were short.' if d["per_day_needed"] > d["daily_target"] else '.')))
+    return (h(f"📅 Target period {E(P['label'])} – {inr(tg)}") +
+            f'<p style="margin:0 0 8px;font-size:13px;color:#374151;">Your target: <b>{inr(tg)}</b> in second payments from '
+            f'<b>{E(P["start"])}</b> to <b>{E(P["end"])}</b> ({P["days"]} working days) = <b>{inr(d["daily_target"])} every working day</b>.</p>' +
             f'<div><span style="font-size:26px;font-weight:900;color:{col};">{inr(mtd)}</span>'
             f'<span style="font-size:15px;color:{GREY};font-weight:700;"> / {inr(tg)}</span> '
             f'<span style="font-size:12px;font-weight:800;color:{col};">{pct:.0f}%</span></div>'
@@ -151,8 +158,8 @@ def filing_email(d):
     nm = len(d["misses"])
     body = kpis([(_k(d["collected"]), "Collected today so far" if four else "Collected yesterday", GREEN if d["met"] else RED),
                  (_k(tg), "Daily target", DEEP),
-                 (_k(d["mtd"]), "Collected this month", GREEN if d["mtd"] else GREY),
-                 (_k(d["month_pending"]), "Monthly target pending", RED if d["month_pending"] else GREEN),
+                 (_k(d["mtd"]), f"Collected since {d['period']['start']}" if d.get("period") else "Collected", GREEN if d["mtd"] else GREY),
+                 (_k(d["month_pending"]) if d.get("period") else "–", f"Pending of {_k(d['monthly_target'])} target" if d.get("period") else "No target period", RED if d["month_pending"] else GREEN),
                  (str(nm), "Serious misses (24 h stage)", RED if nm else GREEN)])
 
     if four:
@@ -163,7 +170,7 @@ def filing_email(d):
                  + (f' You also have <b style="color:{RED};">{nm} deal{"s" if nm != 1 else ""}</b> past the 24-hour stage limit – fix them before you leave.' if nm else ''))
     else:
         intro = (f'Here is your filing report for <b>{E(d["date_label"])}</b>: your attendance, the second payments you collected, '
-                 f'your daily and monthly target, the clients to call today and the deals that need a stage update.')
+                 f'your daily target and your target for this period, the clients to call today and the deals that need a stage update.')
     body += section(f'<p style="margin:0 0 12px;">Hi <b>{E(u["first_name"])}</b>,</p><p style="margin:0 0 14px;">{intro}</p>'
                     + (_hero(d) if not four else ""))
     if four:
@@ -276,7 +283,7 @@ def filing_email(d):
         body += section(h("📝 Deal fields", GREEN) + alert(gap_txt + ' <b>Your open deals have no empty key fields – well done.</b>', "green"))
 
     todo = [f"Collect at least <b>{inr(tg)}</b> in confirmed second payments today" +
-            (f" (to stay on the monthly pace you need <b>{inr(d['per_day_needed'])}</b>)." if d["per_day_needed"] > tg else "."),
+            (f" (to stay on pace for the period target you need <b>{inr(d['per_day_needed'])}</b>)." if d["per_day_needed"] > tg else "."),
             "Call every client in the <b>Second Payment Request</b> list first, then <b>Application in process</b>.",
             "Check in and check out in Zoho People – it is compulsory every day.",
             "Make sure every payment received has <b>Second Payment Confirmation = Yes</b> and the confirmation date in CRM – only confirmed payments count.",

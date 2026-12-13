@@ -34,6 +34,7 @@ on:
       office: {description: "manual run: india | canada", required: false, default: india}
       day:    {description: "manual run: report day YYYY-MM-DD (optional)", required: false, default: ""}
       dry:    {description: "manual run: true = build only, send nothing", required: false, default: "true"}
+      force:  {description: "manual run: true = send again even if already sent that day (filing tests)", required: false, default: "false"}
 
 permissions:
   contents: read
@@ -74,6 +75,7 @@ jobs:
           SCHEDULE: ${{ github.event.schedule }}
           JOB: ${{ inputs.job }}
           MODE: ${{ inputs.mode }}
+          FORCE: ${{ inputs.force }}
           OFFICE: ${{ inputs.office }}
           DAY: ${{ inputs.day }}
           DRY: ${{ inputs.dry }}
@@ -98,7 +100,8 @@ jobs:
             filing-4pm)   C="filing4pm --office india --window 15-18" ;;
             "")           C="$MODE --office $OFFICE"
                           [ -n "$DAY" ] && C="$C --day $DAY"
-                          [ "$DRY" = "true" ] && C="$C --dry" ;;
+                          [ "$DRY" = "true" ] && C="$C --dry"
+                          [ "$FORCE" = "true" ] && C="$C --force" ;;
             *)            echo "::error::Unknown job '$JOB'"; exit 1 ;;
           esac
           echo "Job: ${JOB:-manual} -> $C"

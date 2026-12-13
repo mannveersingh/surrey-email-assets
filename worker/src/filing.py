@@ -11,7 +11,7 @@ What (all read-only from Zoho, every number from this run):
     Daily target / monthly target from the dashboard "Filing targets" tab (Supabase filing_targets).
     Daily total >= daily target → "Target achieved"; below → "SERIOUS MISS" (logged in worker_state filing_log.json,
     so it can become a warning later – no warning level is changed today).
-  • Month: collected so far, still pending, working days left (Mon–Sat, India holidays) → amount needed per day.
+  • Target period (e.g. 11–20 Dec ₹5,28,000): collected in the period, still pending, working days left → needed per day.
   • Where to collect: open deals at "Second Payment Request" / "Application in process" whose second payment is
     not confirmed – deal, client phone, group code, amount, link.
   • 24-hour stage rule: a deal assigned to the officer must reach "Document Request" or later within 24 hours.
@@ -79,7 +79,9 @@ def working_days(cfg, a, b):
 
 
 def targets(cfg, uid, day):
-    """(monthly, daily) for this officer on `day`: personal row, else team default, else settings fallback."""
+    """Target period running on `day` for this officer: {"target","daily","start","end"} or None.
+    A row = one period start_date..end_date (Mannveer 13 Dec: 11–20 Dec ₹5,28,000, ₹66,000 a day).
+    Personal row beats the team default (staff_id null). With no running period the daily fallback is used."""
     f = cfg["filing"]
     best = {}
     try:
@@ -88,7 +90,7 @@ def targets(cfg, uid, day):
             if "_filing_rows" not in cfg:
                 h = {"apikey": key, **({} if key.startswith("sb_") else {"Authorization": f"Bearer {key}"})}
                 r = requests.get(url.rstrip("/") + "/rest/v1/filing_targets", headers=h, timeout=30,
-                                 params={"select": "staff_id,start_date,monthly_target,daily_target"})
+                                 params={"select": "staff_id,start_date,end_date,period_target,daily_target"})
                 r.raise_for_status()
                 cfg["_filing_rows"] = r.json()
                 print(f"Filing targets: {len(cfg['_filing_rows'])} rows from the dashboard")
@@ -96,14 +98,15 @@ def targets(cfg, uid, day):
         print("::warning::Filing targets: dashboard not reachable, using settings.yaml –", type(e).__name__)
         cfg["_filing_rows"] = []
     for r in cfg.get("_filing_rows", []):
-        if r["start_date"] <= day:
+        if r["start_date"] <= day and (not r.get("end_date") or day <= r["end_date"]):
             k = r.get("staff_id") or "*"
             if k not in best or r["start_date"] > best[k]["start_date"]:
                 best[k] = r
     r = best.get(uid) or best.get("*")
     if r:
-        return float(r["monthly_target"]), float(r["daily_target"])
-    return float(f["fallback_monthly_target"]), float(f["fallback_daily_target"])
+        return {"target": float(r["period_target"]), "daily": float(r["daily_target"]),
+                "start": r["start_date"], "end": r.get("end_date")}
+    return None
 
 
 # ------------------------------------------------------------------ data (read-only)
@@ -198,7 +201,7 @@ def build(cfg, z, mode, users):
     today = now.date()
     rd = cfg.get("_filing_day") or (D.report_day(cfg, "india") if mode == "daily" else today.isoformat())
     rday = datetime.strptime(rd, "%Y-%m-%d").date()
-    first = rday.replace(day=1)
+    first = rday.replace(day=1)          # widest window we may need (period may start earlier – see below)
     ids = [u["id"] for u in users]
     f = cfg["filing"]
 
@@ -209,7 +212,9 @@ def build(cfg, z, mode, users):
             six.append(d)
         d -= timedelta(days=1)
     six = six[::-1]
-    lo = min(first, six[0])
+    targets(cfg, "*", rday.isoformat())                  # loads the rows once
+    starts = [x["start_date"] for x in cfg.get("_filing_rows", []) if x["start_date"] <= rday.isoformat()]
+    lo = min([first, six[0]] + [datetime.strptime(x, "%Y-%m-%d").date() for x in starts])
     skip = set(f.get("never_count_stages") or [])   # Hold = client not paying for a reason → never counted or listed
     paid = [x for x in collections(z, ids, lo.isoformat(), today.isoformat()) if x.get("Stage") not in skip]
     opp = [x for x in open_deals(z, ids, f["collect_from_stages"]) if due(x) > 0 and x.get("Stage") not in skip]
@@ -223,9 +228,6 @@ def build(cfg, z, mode, users):
     att = D.attendance_detail(z, cfg, rday.isoformat(), users)
 
     # month end / days left (after the report day for the 10 AM email; including today for the 4 PM email)
-    import calendar
-    last = rday.replace(day=calendar.monthrange(rday.year, rday.month)[1])
-    days_left = working_days(cfg, rday + timedelta(days=1) if mode == "daily" else today, last)
 
     out = {}
     for u in users:
@@ -234,8 +236,14 @@ def build(cfg, z, mode, users):
         inr_rows = [x for x in mine if x.get("Payment_Currency") in INR]
         other = [x for x in mine if x.get("Payment_Currency") not in INR]
         day_rows = [x for x in inr_rows if x.get("Second_Payment_Date_Confirmation") == rday.isoformat()]
-        mtd_rows = [x for x in inr_rows if first.isoformat() <= (x.get("Second_Payment_Date_Confirmation") or "") <= rday.isoformat()]
-        monthly, daily = targets(cfg, uid, rday.isoformat())
+        tp = targets(cfg, uid, rday.isoformat())
+        daily = tp["daily"] if tp else float(cfg["filing"]["fallback_daily_target"])
+        monthly = tp["target"] if tp else 0.0           # period target (name kept for the template)
+        p_start = datetime.strptime(tp["start"], "%Y-%m-%d").date() if tp else rday
+        p_end = datetime.strptime(tp["end"], "%Y-%m-%d").date() if tp and tp.get("end") else rday
+        mtd_rows = [x for x in inr_rows if p_start.isoformat() <= (x.get("Second_Payment_Date_Confirmation") or "") <= rday.isoformat()]
+        days_left = working_days(cfg, rday + timedelta(days=1) if mode == "daily" else today, p_end) if tp else 0
+        days_total = working_days(cfg, p_start, p_end) if tp else 0
         collected = sum(amount(x) for x in day_rows)
         mtd = sum(amount(x) for x in mtd_rows)
         pending = max(0.0, monthly - mtd)
@@ -300,6 +308,8 @@ def build(cfg, z, mode, users):
                                 "currency": x.get("Payment_Currency")} for x in other
                                if x.get("Second_Payment_Date_Confirmation") == rday.isoformat()],
             "monthly_target": monthly, "mtd": mtd, "month_pending": pending, "days_left": days_left,
+            "period": ({"start": p_start.strftime("%d %b"), "end": p_end.strftime("%d %b %Y"), "days": days_total,
+                        "label": f"{p_start.day}–{p_end.strftime('%d %b %Y').lstrip('0')}"} if tp else None),
             "per_day_needed": math.ceil(pending / days_left) if days_left and pending else 0,
             "trend": trend, "opportunities": opps, "misses": misses, "due_soon": soon,
             "need": need, "plan": pick, "plan_total": pick_tot, "pipeline_due": sum(x["amount"] for x in opps),
