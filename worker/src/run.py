@@ -60,7 +60,7 @@ def sent_today(z, tz):
 MARK = {"target": ("Retainment Target Result",), "staff": ("Daily CRM Report", "Your Week"), "reminder": ("Pending Activities",),
         "branch": ("Branch Manager Daily Report",), "preview": ("Warning preview",), "boss": ("Daily Sales Team CRM Report",),
         "filing": ("Filing Daily Report",), "filing4pm": ("Filing 4 PM Reminder",),
-        "filinghead": ("Filing Team Report",), "filingevening": ("Filing Evening Summary",)}
+        "filinghead": ("Filing Head Daily Report", "Filing Team Report"), "filingevening": ("Filing Evening Summary",)}
 
 WAITED = set()
 
@@ -112,9 +112,11 @@ def send(z, cfg, key, to, subject, html, cc=None, args=None, tz="Asia/Kolkata", 
         mid = z.send(cfg["test_to"], subject, minify(html), None)
         S.mark_sent("copy:" + key, {"to": cfg["test_to"], "subject": subject, "messageId": mid, "at": datetime.utcnow().isoformat()})
         print("COPY SENT:", key, mid); return "copy"
+    if cfg["test_mode"]:
+        key = "test:" + key        # a [TEST] send never blocks the real send of the same email (14 Dec 2026)
     if S.already_sent(key) and not (args and args.force):
         print("Already sent by this worker, skip:", key); return "skipped"
-    if not (args and args.force) and already_in_sent(z, tz, key.split(":")[0], who):
+    if not (args and args.force) and already_in_sent(z, tz, key.replace("test:", "", 1).split(":")[0], who):
         print("Claude already sent it today, skip:", key); return "skipped"
     if cfg["test_mode"]:
         subject = "[TEST] " + subject

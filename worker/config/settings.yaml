@@ -128,7 +128,7 @@ occasions:                  # date: greeting (add more any time)
 # Targets (monthly + per day) come from the dashboard "Filing targets" tab (Supabase filing_targets); the numbers
 # below are only the fallback if Supabase cannot be read.
 filing:
-  live: false                      # false = every filing email goes ONLY to mannveer@surreyic.com marked [TEST]
+  live: true                       # LIVE since 14 Dec 2026 (Mannveer). false = every filing email goes ONLY to Mannveer as [TEST]
   cc: "charan@surreyic.ca,ratika@surreyic.ca"   # Mannveer 13 Dec: CC Charan + Ratika
   head: "charan@surreyic.ca"       # filing head (Charan): 10 AM team report + 5:50 PM WhatsApp summary (14 Dec)
   head_name: "Charnjeet Kaur"      # full name as in Zoho CRM (Mannveer 14 Dec: use her full name)

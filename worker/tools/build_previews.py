@@ -173,3 +173,35 @@ for i, t in enumerate(TH.THEMES):
     open(os.path.join(GAL, f"{i + 1}_{t['key']}_staff.html"), "w").write(EE.staff_email(staff["staff_target_achieved"]))
     open(os.path.join(GAL, f"{i + 1}_{t['key']}_branch.html"), "w").write(EX.branch_email(branch))
 print("written:", sorted(os.listdir(OUT)), "+ themes/", sorted(os.listdir(GAL)))
+
+# ---------------------------------------------------------------- FILING department (added 14 Dec 2026) – made-up data
+import filing_engine as FE, filing_head as FH
+_att = {"status": "Present", "first_in": "9:41 AM", "last_out": "", "worked": "", "half_day": False}
+_opp = [{"deal": "7001 Sample Client A", "id": "1", "group": "7001", "phone": "+91 90000 00001", "stage": "Second Payment Request", "amount": 45000.0, "currency": "Indian Rupee", "missing": []},
+        {"deal": "7002 Sample Client B", "id": "2", "group": "–", "phone": "+91 90000 00002", "stage": "Application in process", "amount": 30000.0, "currency": "Indian Rupee", "missing": ["Group code"]}]
+_miss = [{"deal": "7300 Sample New Client", "id": "3", "group": "7300", "phone": "+91 90000 00003", "stage": "Caseworker Assigned", "assigned": "11 Dec 2026, 10:34 AM", "hours": 70, "source": "history"}]
+_fd = dict(user={"id": "u1", "first_name": "Sample", "full_name": "Sample Officer"}, report_day="2026-12-12", date_label="Saturday, 12 Dec 2026",
+           month_label="December 2026", attendance=_att, daily_target=66000.0, collected=40000.0, met=False, shortfall=26000.0,
+           collections=[{"deal": "6926 Sample Paid Client", "id": "4", "group": "6926", "stage": "Second Payment Received", "amount": 40000.0}],
+           other_currency=[], monthly_target=528000.0, mtd=55000.0, month_pending=473000.0, days_left=6, per_day_needed=78834,
+           period={"start": "11 Dec", "end": "20 Dec 2026", "days": 8, "label": "11–20 Dec 2026"},
+           trend=[{"day": d, "date": f"{i} Dec", "amount": a} for i, (d, a) in enumerate(zip(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], [70000, 20000, 0, 90000, 15000, 40000]), 7)],
+           opportunities=_opp, misses=_miss, due_soon=[], need=78834, plan=_opp, plan_total=75000.0, pipeline_due=75000.0,
+           gaps=[{"deal": "7002 Sample Client B", "id": "2", "missing": ["Group code"]}],
+           apps=[{"name": "CRM", "minutes": [615, 660, 720, 840, 905], "detail": "3 deal updates, 2 notes"},
+                 {"name": "Forms", "minutes": [700], "detail": "1 form entry submitted: Lead Owner Change Request"},
+                 {"name": "WorkDrive", "minutes": [], "status": "na", "note": "Tracked by management in WorkDrive reports"}], warned=[])
+open(os.path.join(OUT, "filing_daily.html"), "w").write(FE.filing_email(dict(_fd, mode="daily")))
+open(os.path.join(OUT, "filing_4pm.html"), "w").write(FE.filing_email(dict(_fd, mode="4pm", need=26000)))
+_team = {f"u{i}": dict(_fd, mode="daily", user={"id": f"u{i}", "first_name": n.split()[0], "full_name": n}, collected=c, met=c >= 66000,
+                       shortfall=max(0, 66000 - c), attendance=dict(_att, last_out="6:05 PM" if i % 2 else ""))
+         for i, (n, c) in enumerate([("Officer One", 86800), ("Officer Two", 30000), ("Officer Three", 78000)])}
+_un = [{"deal": "Sample Retained Client", "id": "5", "group": "–", "phone": "+91 90000 00005", "stage": "Signed Agreement",
+        "office": "Ludhiana", "owner": "Sample Counselor", "retained": "2026-12-10", "days": 4}]
+_cfg = {"filing": {"head_name": "Filing Head"}}
+open(os.path.join(OUT, "filing_head_report.html"), "w").write(FH.head_email(_cfg, _team, _un, [("Officer Two", 1)]))
+_rows = [{"name": n.split()[1] if " " in n else n, "full": n, "amount": a, "payments": [{"deal": "7001 Sample Client A", "id": "1", "group": "7001", "amount": a}] if a else [],
+          "files": [{"deal": "7002 Sample Client B", "id": "2", "group": "7002"}] if a else []}
+         for n, a in [("Officer One", 86800), ("Officer Two", 0), ("Officer Three", 78000)]]
+open(os.path.join(OUT, "filing_evening_summary.html"), "w").write(FH.evening_email("Saturday, 12 Dec 2026", _rows, 164800, 2, "", "Filing Head"))
+print("filing previews written")

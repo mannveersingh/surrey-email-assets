@@ -1,3 +1,4 @@
+import re
 """Surrey Immigration – daily CRM email engine.
 Usage:
   python3 email_engine.py staff  data.json  out_dir/   -> one HTML per staff member (out_dir/<user_id>.html)
@@ -113,6 +114,19 @@ def _band(t, compact=False):
             f'{motto}<div style="font-size:0;margin-top:6px;">{chips}</div></td></tr>')
 
 
+_TBL = re.compile(r'(<table\b[^>]*class="tbl[^"]*"[^>]*>.*?</table>)', re.S)
+
+
+def phone_safe(html):
+    """Wide data tables scroll sideways inside the email instead of making the whole email wider than a phone.
+    Works without @media (Zoho Mail drops it). width:0 + min-width:100% keeps the desktop look pixel-identical
+    (checked 14 Dec 2026 on boss, branch and staff previews)."""
+    if 'data-ps="1"' in html:
+        return html
+    return _TBL.sub(lambda m: '<div data-ps="1" style="overflow-x:auto;-webkit-overflow-scrolling:touch;width:0;min-width:100%;">'
+                    + m.group(1) + '</div>', html)
+
+
 def shell(title, subtitle, body, width=640):
     try:
         import themes as TH            # weekly look (repo worker/src/themes.py); without it = classic look
@@ -144,6 +158,7 @@ def shell(title, subtitle, body, width=640):
 <tr><td class="px" style="{GRAD}padding:20px 28px;{FONT}color:#FFE3E4;font-size:11px;line-height:1.8;" align="center">
  <b style="color:#fff;font-size:12px;">Surrey Immigration Consultancy</b><br>Surrey, BC &nbsp;·&nbsp; Ludhiana &nbsp;·&nbsp; Karnal{foot}
 </td></tr></table></td></tr></table></body></html>"""
+    out = phone_safe(out)
     return TH.recolor(out, t) if t else out
 
 def kpis(items, rows2=None):

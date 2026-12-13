@@ -44,6 +44,8 @@ def unassigned(z, cfg, tz):
     today = datetime.now(ZoneInfo(tz)).date()
     out = []
     for x in rows:
+        if x.get("Office_Location") not in ("Ludhiana", "Karnal"):     # Canada deals never listed (Mannveer 14 Dec)
+            continue
         rd = x.get("Retained_Date")
         days = (today - datetime.strptime(rd, "%Y-%m-%d").date()).days if rd else None
         out.append({"deal": x.get("Deal_Name") or "Deal", "id": x["id"], "group": x.get("Group_Code") or "–",
@@ -197,7 +199,7 @@ def head_email(cfg, data, un, warn):
                         f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid {LINE};border-radius:8px;border-collapse:separate;">{it}</table>')
     body += section('<p style="margin:0;font-size:13px;color:#374151;">Every number comes from Zoho CRM and Zoho People for this day. '
                     'If something looks wrong, reply to this email.</p>' + SIGN, "6px 28px 4px")
-    return _fit(shell("Filing Team Report", f'{E(nm)} – Filing Head, India · {E(any_d["date_label"])}', body))
+    return _fit(shell("Filing Head Daily Report", f'{E(nm)} – Filing Head, India · {E(any_d["date_label"])}', body))
 
 
 # ------------------------------------------------------------------ 5:50 PM evening summary
