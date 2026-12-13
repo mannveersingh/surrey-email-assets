@@ -235,6 +235,13 @@ Next: per-officer WorkDrive activity + a working Forms scope, then show both in 
 dashboard tab Filing targets sets periods. Emails also made to fit a 360 px phone without @media (Zoho Mail drops it).
 Workflow got a manual `force` input for re-tests.
 
+## Session 14 Dec 2026 (00:15) – filing head emails
+**Asked:** 4 PM without attendance + "serious misses still open – clear or warning tomorrow"; emails for Charan (full name
+Charnjeet Kaur, filing head India): 10 AM (CC Ludhiana BM) with team data, warnings, extra effort, retained Ludhiana/Karnal
+deals without caseworker, issues + solutions, check-in; 5:50 PM WhatsApp-ready summary (payments + submitted files);
+audit everything, all responsive. **Done:** see AGENTS §4b; tests to Mannveer only. Evening test for 12 Dec matched Zoho
+(₹45,000: 6926 ₹25,000 + 7465 ₹20,000; files 7363, 7397, 7463, 7323, k-7324). **Open:** branch/boss phone layout.
+
 **Open questions to Mannveer:** count CAD/GBP payments (convert?) · count instalments SP 2/3/4? · target per officer
 (assumed) or whole team? · assigned-time rule OK? · when to switch `filing.live: true`.
 

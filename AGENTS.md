@@ -73,6 +73,8 @@ add a section to it at the end of every session.
 | Boss report | bsidhu@surreyic.com, gsidhu@surreyic.ca | 6:00 PM PT | 7:30 & 8:30 PM PT | 6:05 PM PT |
 | **Filing daily report – India** (§4b) | each filing officer, CC charan@surreyic.ca + ratika@surreyic.ca | – (GitHub only) | 10:00 AM IST (`job=filing`) | – |
 | **Filing 4 PM reminder – India** (§4b) | each filing officer, CC charan@surreyic.ca + ratika@surreyic.ca | – (GitHub only) | 4:00 PM IST (`job=filing-4pm`) | – |
+| **Filing Team Report – Charnjeet Kaur (filing head)** (§4b) | charan@surreyic.ca, CC ratika@surreyic.ca | – | 10:00 AM IST (same `filing` run) | – |
+| **Filing Evening Summary (WhatsApp format)** (§4b) | charan@surreyic.ca | – | 5:50 PM IST (`job=filing-evening`) | – |
 
 Claude.ai task IDs: India 9:30 `trig_01HbcbTNbaHUjJXHrJQCUXMT` · Canada 9:30 `trig_01SnPriXuiu5cMZ12dUm85T8` ·
 India 3 PM `trig_01TBfgXqeYbfzTWFqaS5D74u` · Canada 3 PM `trig_01GpdnEqUGuA6vNkg1MuC341` · Boss `trig_013LSrkGx7rNbYvb1RS7wiDA` ·
@@ -192,6 +194,18 @@ the real To/CC), even when TEST_MODE=0. Mannveer switches to `true` himself when
   phone · ⏱ time across Zoho apps: CRM measured from saved work (deal & contact updates, notes, calls, tasks); **Forms and
   WorkDrive show "Being connected"** until the Zoho Self Client token gets WorkDrive + Forms read scopes (Mannveer to add).
   Every table is max 3 columns so it fits a 360 px phone with the desktop layout.
+- Mannveer 14 Dec: **4 PM email has no attendance**; it shows "⛔ Serious misses still open after this reminder – clear them or it
+  is a WARNING in tomorrow's 10 AM report". 4 PM miss ids are logged (live sends only) in `filing_log.json → <day> → _4pm`;
+  the next 10 AM email marks those still open as **WARNING** (`warnings` in the log; no automatic level ladder yet).
+- **Filing head = Charnjeet Kaur** (`filing.head`, `head_name`, CC `head_cc` = Ludhiana BM Ratika) – `worker/src/filing_head.py`:
+  10 AM team report (scoreboard incl. check-in/out, warnings, who needs extra effort, **retained Ludhiana/Karnal deals with
+  no caseworker** = `Office_Location` + `Retained='Yes'` + stage before Caseworker Assigned, issues + solutions) and the
+  **5:50 PM WhatsApp summary** (`run.py filingevening`, pg_cron `email-backup-filing-evening` `20 12 * * 1-6`): exact boss
+  format "Good Evening, Sir / Today Received Payment / Total Submitted File / <Name> Payment – / File –" (order Lovepreet,
+  Charu, Nisha, Priya, Bavneet, Vaishali). Files = Stage changed to "File Submitted." that day (Zoho timeline).
+- Phone: filing emails pass `filing_engine._fit()` (smaller side padding + KPI font) and fit 360 px in all 6 weekly looks
+  even without @media. Staff emails are ~369 px and branch/boss reports 496/670 px without @media (wide 8–10 column tables) –
+  redesign pending, Mannveer to approve a preview first because they are live.
 
 ## 5. Definitions (must match the runbook)
 
