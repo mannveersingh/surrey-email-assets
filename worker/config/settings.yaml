@@ -131,6 +131,7 @@ filing:
   live: false                      # false = every filing email goes ONLY to mannveer@surreyic.com marked [TEST]
   cc: "charan@surreyic.ca,ratika@surreyic.ca"   # Mannveer 13 Dec: CC Charan + Ratika
   head: "charan@surreyic.ca"       # filing head (Charan): 10 AM team report + 5:50 PM WhatsApp summary (14 Dec)
+  head_name: "Charnjeet Kaur"      # full name as in Zoho CRM (Mannveer 14 Dec: use her full name)
   head_cc: "ratika@surreyic.ca"    # Ludhiana branch manager, CC on the 10 AM team report only
   members:                         # Zoho CRM user ids (deal Owner = filing officer)
     "1126240000001780001": "bavneet@surreyic.ca"      # Bavneet Kaur

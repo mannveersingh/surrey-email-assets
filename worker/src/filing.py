@@ -368,7 +368,7 @@ def run(args, cfg, z, send, label, mode):
             any_d = next(iter(data.values()))
             res = send(z, cfg, f"filinghead:{any_d['report_day']}:head", cfg["filing"]["head"],
                        f"Filing Team Report – {label(any_d['report_day'])}", FH.head_email(cfg, data, un, warn),
-                       cfg["filing"]["head_cc"], args, tz, "Charan")
+                       cfg["filing"]["head_cc"], args, tz, cfg["filing"].get("head_name") or "Charan")
             sent += res in ("sent", "test", "copy")
     finally:
         cfg["test_mode"] = saved_tm

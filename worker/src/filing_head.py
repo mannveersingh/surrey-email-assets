@@ -1,4 +1,4 @@
-"""Emails for the FILING HEAD (Charan, charan@surreyic.ca) – added 14 Dec 2026, Mannveer.
+"""Emails for the FILING HEAD (Charnjeet Kaur "Charan", charan@surreyic.ca) – added 14 Dec 2026, Mannveer.
 
 1. 10:00 AM IST (sent at the end of `run.py filing`, after the officer emails), CC the Ludhiana branch manager:
    team result for the report day (collected vs daily target, target-period progress, 24-hour stage misses, check-in /
@@ -78,6 +78,7 @@ def files_submitted(z, ids, a, b):
 
 # ------------------------------------------------------------------ 10 AM head email
 def head_email(cfg, data, un, warn):
+    nm = cfg["filing"].get("head_name") or "Charan"
     D_ = _order(data)
     any_d = D_[0]
     tg = sum(d["daily_target"] for d in D_)
@@ -97,7 +98,7 @@ def head_email(cfg, data, un, warn):
              f'combined daily target of <b>{inr(tg)}</b>' + (f' ({inr(tg - got)} short)' if got < tg else ' – target achieved') + '. '
              + (f'For the target period {E(per["label"])} the team is at <b>{inr(pgot)}</b> of <b>{inr(ptg)}</b> '
                 f'({round(100 * pgot / ptg) if ptg else 0}%) with {any_d["days_left"]} working days left.' if per else ''))
-    body += section(f'<p style="margin:0 0 12px;">Dear <b>Charan</b>,</p><p style="margin:0;">{intro}</p>')
+    body += section(f'<p style="margin:0 0 12px;">Dear <b>{E(nm)}</b>,</p><p style="margin:0;">{intro}</p>')
 
     # team scoreboard (2 columns: fits a phone)
     def who(d):
@@ -196,7 +197,7 @@ def head_email(cfg, data, un, warn):
                         f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid {LINE};border-radius:8px;border-collapse:separate;">{it}</table>')
     body += section('<p style="margin:0;font-size:13px;color:#374151;">Every number comes from Zoho CRM and Zoho People for this day. '
                     'If something looks wrong, reply to this email.</p>' + SIGN, "6px 28px 4px")
-    return _fit(shell("Filing Team Report", f'Charan · {E(any_d["date_label"])}', body))
+    return _fit(shell("Filing Team Report", f'{E(nm)} – Filing Head, India · {E(any_d["date_label"])}', body))
 
 
 # ------------------------------------------------------------------ 5:50 PM evening summary
@@ -210,12 +211,12 @@ def evening_text(rows, total, nfiles):
     return "\n".join(lines).rstrip()
 
 
-def evening_email(day_label, rows, total, nfiles, other):
+def evening_email(day_label, rows, total, nfiles, other, nm="Charnjeet Kaur"):
     txt = evening_text(rows, total, nfiles)
     block = "<br>".join(E(l) if l else "&nbsp;" for l in txt.split("\n"))
     body = kpis([(_k(total), "Received today", GREEN if total else GREY), (str(nfiles), "Files submitted", DEEP),
                  (str(sum(1 for r in rows if r["amount"])), "Officers with payment", DEEP)])
-    body += section(f'<p style="margin:0 0 10px;">Dear <b>Charan</b>,</p>'
+    body += section(f'<p style="margin:0 0 10px;">Dear <b>{E(nm)}</b>,</p>'
                     f'<p style="margin:0 0 12px;">Here is today\'s filing summary (<b>{E(day_label)}</b>), ready for WhatsApp. '
                     f'Press and hold (phone) or select (computer) the text in the box, copy it and paste it in WhatsApp.</p>'
                     f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:2px dashed {DEEP};border-radius:10px;background:#FFFDF7;">'
@@ -236,7 +237,7 @@ def evening_email(day_label, rows, total, nfiles, other):
                     + f'<p style="margin:8px 0 0;font-size:12px;color:{GREY};">Payment = Second Payment Confirmation “Yes” with today\'s confirmation date '
                     f'(Hold deals not counted). File = stage changed to “File Submitted.” today.</p>')
     body += section(SIGN, "6px 28px 4px")
-    return _fit(shell("Filing Evening Summary", f"Charan · {E(day_label)}", body))
+    return _fit(shell("Filing Evening Summary", f"{E(nm)} – Filing Head, India · {E(day_label)}", body))
 
 
 def run_evening(args, cfg, z, send, label):
@@ -263,13 +264,13 @@ def run_evening(args, cfg, z, send, label):
                      "files": files.get(u["id"], [])})
     total = sum(r["amount"] for r in rows)
     nfiles = sum(len(r["files"]) for r in rows)
-    html = evening_email(label(day), rows, total, nfiles, ", ".join(other))
+    html = evening_email(label(day), rows, total, nfiles, ", ".join(other), cfg["filing"].get("head_name") or "Charan")
     live = bool(cfg["filing"].get("live"))
     saved = cfg["test_mode"]
     cfg["test_mode"] = saved or not live
     try:
         res = send(z, cfg, f"filingevening:{day}:head", cfg["filing"]["head"], f"Filing Evening Summary – {label(day)}", html,
-                   None, args, tz, "Charan")
+                   None, args, tz, cfg["filing"].get("head_name") or "Charan")
     finally:
         cfg["test_mode"] = saved
     print(f"Filing evening summary: {res}")
