@@ -352,7 +352,10 @@ def run_staff(args, cfg, z):
                       "notes": len(f["notes"]), "overdue": len(f["open_tasks"]) + len(f["open_calls"]),
                       "leads_created": len(f["leads_new"]), "tasks_created": len(f["tasks_created"]),
                       "converted": len(f["deals"]), "retained": len(f["retained"]), "crm_actions": len(ev)},
-             "warning_level": lvl if r["status"].startswith("w") else 0, "status": st, "intro": intro, "status_text": stext,
+             # the CURRENT level is always shown (Mannveer 14 Dec: a clean day does not hide an existing warning)
+             "warning_level": lvl, "mood_level": lvl if r["status"].startswith("w") else 0,
+             "status": st, "intro": intro, "status_text": stext,
+             "clean_days": r["state"].get("clean_days", 0), "clean_reset": cfg["rules"]["clean_days_reset"],
              "time": {"tz": o["tz_label"], "apps": [
                  {"name": "CRM", "minutes": minutes(ev, tz), "detail": ", ".join(f"{v} {k}" for k, v in f["breakdown"].items() if v)},
                  {"name": "Sign", "minutes": minutes(sign.get(uid, []), tz), "detail": "Agreements sent for signing"}]},
@@ -581,6 +584,8 @@ def run_branch(args, cfg, z, office, day, results, att, attd=None, cg=None, DR=N
             u, f = r["user"], r["f"]
             um = sum(1 for x in mine if x["Counselor_Owner"]["id"] == u["id"])
             st = "absent" if not r["present"] else ("new" if r["status"] == "new" else (r["status"] if r["status"].startswith("w") else ("top" if len(f["retained"]) >= 2 else "ok" if r["status"] in ("ok", "relief") else "rem")))
+            if r["present"] and r["status"] != "new" and r["state"].get("level", 0) and not st.startswith("w"):
+                st = f'w{min(r["state"]["level"], 4)}'     # existing warning stays visible on a clean day (14 Dec 2026)
             rows.append({"name": u["full_name"], "role": u["role"], "leads_in": len(f["leads_in"]), "contacted": len(f["leads_in"]) - sum(1 for l in r["pending"] if l["id"] in {x["id"] for x in f["leads_in"]}),
                          "calls": len(f["made"]), "notes": len(f["notes"]), "pending": len(r["pending"]), "overdue": len(f["open_tasks"]) + len(f["open_calls"]),
                          "converted": len(f["deals"]), "retained": len(f["retained"]), "mtd_retained": um, "status": st})

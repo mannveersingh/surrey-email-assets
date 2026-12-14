@@ -311,7 +311,7 @@ MOOD_LINE = {
 def pick_mood(d):
     """great | steady | support | strict. Override with d['mood']."""
     if d.get("mood"): return d["mood"]
-    k=d["kpis"]; lvl=d.get("warning_level",0); st=d.get("status","rem")
+    k=d["kpis"]; lvl=d.get("mood_level", d.get("warning_level",0)); st=d.get("status","rem")
     if d.get("grace"): return "support"
     active = (k.get("calls_made",0)+k.get("notes",0)+k.get("calls_scheduled",0))
     if st=="warn" or lvl>=1 or active==0: return "strict"
@@ -651,7 +651,13 @@ def staff_email(d):
                       (k["converted"],"Converted",pos(k["converted"])),(k["retained"],"Retained",pos(k["retained"])),
                       (k["crm_actions"],"CRM actions",DEEP)])
     intro = d.get("intro") or ""
-    if status=="ok":
+    if status=="ok" and lvl:
+        left = max(0, int(d.get("clean_reset") or 30) - int(d.get("clean_days") or 0))
+        box = alert(f'{badge("NO NEW MISS TODAY","ok")} &nbsp;{badge(LEVEL_TXT[min(lvl,5)], "final" if lvl>=4 else "w")}'
+                    f'<br><b>Your warning level is still {min(lvl,4)} of 4.</b> No new serious miss on this day – well done. '
+                    f'The warning stays until you have <b>{int(d.get("clean_reset") or 30)} clean working days in a row</b>'
+                    f' ({int(d.get("clean_days") or 0)} done, {left} to go). One more serious miss moves you to the next level.')
+    elif status=="ok":
         box = alert(f'{badge("ALL CLEAR","ok")} &nbsp;<b>Great work. No pending items.</b><br>Warning level: <b>{lvl} of 4</b>', "green")
     else:
         lab = "REMINDER" if lvl==0 else LEVEL_TXT[lvl]
