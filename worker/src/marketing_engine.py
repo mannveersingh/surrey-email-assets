@@ -102,12 +102,15 @@ def marketing_email(d):
                           f'<b style="white-space:nowrap;">{E(p["name"])}</b><div style="font-size:11px;color:{GREY};white-space:nowrap;">{E(p["role"])} · {E(name)}</div>',
                           f'{p["calls"]} calls · <b>{p["noted"]}</b> with a proper note ({q}%)<div style="font-size:11px;color:{GREY};margin-top:2px;">'
                           f'{p["ret_m"]} retained this month · ROI {p["roi"]:g}%</div>'])
+    if not srows:
+        body += section(h("⭐ Suggested for the best leads", AMBER) +
+                        alert("<b>Nobody qualified yesterday</b> – no team member made 5+ calls with a proper note on at least half of them.", "red"))
     if srows:
         body += section(h("⭐ Suggested for the best leads", GREEN) +
                         alert("<b>These team members are working well and write proper call notes.</b> Please give them the best (hot) leads first.", "green") +
                         '<div style="height:10px;"></div>' + _table(["", "Team member", "Why"], srows, ["center", "left", "left"]) +
                         f'<p style="margin:8px 0 0;font-size:11.5px;color:{GREY};">Top 3 per branch. Score = 40% call-note quality yesterday (a note of 20+ characters '
-                        f'on the same lead, same day) + 40% ROI this month + 20% calls made yesterday. Not suggested: fewer than 5 calls yesterday, or a current warning.</p>')
+                        f'on the call or on the same lead, same day) + 40% ROI this month + 20% calls made yesterday. Not suggested: fewer than 5 calls yesterday, under half of them with a proper note, or a current warning.</p>')
 
     # 2. branch tables
     for br, name in BR_ORDER:

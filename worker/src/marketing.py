@@ -107,6 +107,7 @@ def untouched(z, cfg, a, b):
 
 PROPER_NOTE = 20      # a "proper" call note has at least this many characters (not just "ok" / "busy")
 MIN_CALLS = 5         # fewer completed calls yesterday → not suggested
+MIN_NOTED = 0.5       # under half the calls with a proper note → not suggested
 
 
 def suggestions(cfg, z, users, U, a, b):
@@ -115,7 +116,7 @@ def suggestions(cfg, z, users, U, a, b):
     build). Score = 40% note quality + 40% ROI + 20% activity. Not suggested: < MIN_CALLS calls, or a current warning."""
     import state as S
     W = f"between '{D.iso(a)}' and '{D.iso(b)}'"
-    calls = z.coql(f"select Owner, What_Id, Call_Duration, Call_Type, Outgoing_Call_Status from Calls "
+    calls = z.coql(f"select Owner, What_Id, Description, Call_Duration, Call_Type, Outgoing_Call_Status from Calls "
                    f"where (Owner in ({U}) and Call_Start_Time {W})")
     notes = z.coql(f"select Created_By, Parent_Id, Note_Content from Notes where (Created_By in ({U}) and Created_Time {W})")
     good = set()
@@ -128,7 +129,8 @@ def suggestions(cfg, z, users, U, a, b):
         uid = u["id"]
         mine = [c for c in calls if (c.get("Owner") or {}).get("id") == uid and c.get("Call_Duration")
                 and c.get("Call_Type") != "Missed" and c.get("Outgoing_Call_Status") != "Cancelled"]
-        noted = sum(1 for c in mine if c.get("What_Id") and (uid, c["What_Id"].get("id")) in good)
+        noted = sum(1 for c in mine if len((c.get("Description") or "").strip()) >= PROPER_NOTE
+                    or (c.get("What_Id") and (uid, c["What_Id"].get("id")) in good))
         out[uid] = {"calls": len(mine), "noted": noted, "warning": int((strike.get(uid) or {}).get("level", 0) or 0)}
     return out
 
@@ -183,7 +185,7 @@ def build(cfg, z, day):
     for p in per:
         v = sugg.get(p["id"], {})
         p.update({"calls_y": v.get("calls", 0), "noted_y": v.get("noted", 0), "warning": v.get("warning", 0)})
-        if p["calls_y"] < MIN_CALLS or p["warning"]:
+        if p["calls_y"] < MIN_CALLS or p["warning"] or p["noted_y"] < MIN_NOTED * p["calls_y"]:
             continue
         q = p["noted_y"] / p["calls_y"]
         p["score"] = round(40 * q + 40 * min(p["roi"], 25) / 25 + 20 * p["calls_y"] / max_calls, 1)
