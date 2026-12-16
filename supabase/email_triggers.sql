@@ -57,6 +57,9 @@ select cron.schedule('email-backup-filing',         '30 4 * * 1-6',   $$select p
 select cron.schedule('email-backup-filing-4pm',     '30 10 * * 1-6',  $$select public.dispatch_email_workflow('backup-emails.yml', '{"job":"filing-4pm"}')$$);
 select cron.schedule('email-backup-filing-evening', '20 12 * * 1-6',  $$select public.dispatch_email_workflow('backup-emails.yml', '{"job":"filing-evening"}')$$);   -- 5:50 PM IST, Charan
 
+-- Marketing team daily lead report (17 Dec 2026): 9:31 AM IST, queues behind the 9:30 India staff run
+select cron.schedule('email-backup-marketing',      '1 4 * * 1-6',    $$select public.dispatch_email_workflow('backup-emails.yml', '{"job":"marketing"}')$$);
+
 -- Daily copy of every email to Mannveer (to forward)
 select cron.schedule('email-copy-india-staff',  '5 4 * * 1-6',    $$select public.dispatch_email_workflow('copy-to-mannveer.yml', '{"what":"india-staff","timed":"true"}')$$);
 select cron.schedule('email-copy-india-3pm',    '35 9 * * 1-6',   $$select public.dispatch_email_workflow('copy-to-mannveer.yml', '{"what":"india-3pm","timed":"true"}')$$);

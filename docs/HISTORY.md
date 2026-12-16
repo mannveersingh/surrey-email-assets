@@ -263,6 +263,13 @@ Gurbakshish W2, Payal W2, …). Cause: staff email + branch report used the leve
 always shown ("NO NEW MISS TODAY · WARNING 3 – still 3 of 4, N of 30 clean days"), ladder marks it, branch report shows w-level;
 tone still follows today (mood_level). Live from the next 9:30 AM run.
 
+## Session 17 Dec 2026 (01:00) – marketing team email
+Asked: 9:30 AM Mon–Sat email for the marketing department (CC Boota): yesterday's leads created / assigned / cold /
+retained for all 3 offices (Counselor, OTC, Manager + Sales Canada), new leads still untouched on Reema/Rakesh/Boota/
+Mannveer, branch tables (name, role, created, cold, owned this month, retained this month, ROI, rank), full cold-lead
+list (member, lead, phone, last note); own GitHub Action; Supabase + dashboard Marketing tab. A 2nd daily marketing email
+was mentioned but not described yet. Done: AGENTS §4c. TEST only until Mannveer says live.
+
 **Open questions to Mannveer:** count CAD/GBP payments (convert?) · count instalments SP 2/3/4? · target per officer
 (assumed) or whole team? · assigned-time rule OK? · when to switch `filing.live: true`.
 

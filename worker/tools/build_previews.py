@@ -205,3 +205,26 @@ _rows = [{"name": n.split()[1] if " " in n else n, "full": n, "amount": a, "paym
          for n, a in [("Officer One", 86800), ("Officer Two", 0), ("Officer Three", 78000)]]
 open(os.path.join(OUT, "filing_evening_summary.html"), "w").write(FH.evening_email("Saturday, 12 Dec 2026", _rows, 164800, 2, "", "Filing Head"))
 print("filing previews written")
+
+# ---------------------------------------------------------------- MARKETING team lead report (added 17 Dec 2026) – made-up data
+import marketing_engine as MKE
+from datetime import datetime as _dt
+from zoneinfo import ZoneInfo as _Z
+_t = _dt(2026, 12, 16, 12, 2, tzinfo=_Z("Asia/Kolkata"))
+_per = [{"id": f"m{i}", "name": n, "role": r, "branch": b, "created_y": i % 4, "assigned_y": 3, "cold_y": i % 3, "owned_m": 40 + i,
+         "created_m": 20 + i, "ret_y": i % 2, "ret_m": i, "roi": round(100 * i / (20 + i), 1), "rank": 0}
+        for i, (n, r, b) in enumerate([("Counselor One", "Counselor", "ludhiana"), ("OTC One", "OTC Department", "ludhiana"),
+                                       ("Counselor Two", "Counselor", "karnal"), ("Manager One", "Manager Canada Team", "surrey_canada"),
+                                       ("Sales One", "Sales Canada Team", "surrey_canada")])]
+for _br in ("ludhiana", "karnal", "surrey_canada"):
+    for _k, _p in enumerate(sorted([p for p in _per if p["branch"] == _br], key=lambda p: -p["roi"]), 1):
+        _p["rank"] = _k
+_md = {"day": "2026-12-16", "date_label": "Wednesday, 16 Dec 2026", "month_label": "December 2026", "per": _per,
+       "tot": {"ludhiana": {"created": 5, "assigned": 12, "cold": 6, "ret": 2}, "karnal": {"created": 1, "assigned": 4, "cold": 2, "ret": 0},
+               "surrey_canada": {"created": 2, "assigned": 3, "cold": 0, "ret": 1}},
+       "cold": [{"id": "1", "lead": "Sample Cold Lead", "phone": "+91 90000 00001", "office": "Karnal", "by_id": "m2", "by": "Counselor Two", "at": _t,
+                 "note": "Client not interested right now – call again next month."}],
+       "untouched": [{"id": "2", "lead": "Sample New Lead", "phone": "+91 90000 00002", "owner": "Marketing", "source": "Advertisement", "office": "Ludhiana", "created": _t}],
+       "cold_all": 8, "cold_team": 8, "ret_all": 3, "created_all": 8, "assigned_all": 19}
+open(os.path.join(OUT, "marketing_lead_report.html"), "w").write(MKE.marketing_email(_md))
+print("marketing preview written")

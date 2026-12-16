@@ -149,3 +149,15 @@ filing:
   # Where today's money can come from: open deals at these stages whose second payment is not yet confirmed.
   never_count_stages: [Hold]       # Mannveer 13 Dec: Hold = client not paying for a reason → left out everywhere
   collect_from_stages: ["Second Payment Request", "Application in process"]
+
+# MARKETING TEAM daily Sales Team Lead Report (Mannveer 17 Dec 2026) – sent at the end of the 9:30 AM India staff run.
+marketing:
+  enabled: true
+  live: false                      # false = TEST: only Mannveer gets it, marked [TEST]
+  to: "reema@surreyic.ca,rakesh@surreyic.ca"      # Marketing Department (Reema Rawalia, Rakesh)
+  cc: "bsidhu@surreyic.com"                       # Boota Sidhu (Mannveer 17 Dec)
+  watch_owners:                    # "new lead still untouched" check – leads created yesterday still on these owners
+    "1126240000001596001": "Reema Rawalia"
+    "1126240000001769015": "Rakesh"
+    "1126240000000425001": "Boota Sidhu"
+    "1126240000001327001": "Mannveer Singh"
