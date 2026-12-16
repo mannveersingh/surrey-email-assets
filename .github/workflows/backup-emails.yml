@@ -100,6 +100,7 @@ jobs:
             filing-4pm)   C="filing4pm --office india --window 15-18" ;;
             filing-evening) C="filingevening --office india --window 17-19" ;;
             marketing)    C="marketing --office india --window 9-13" ;;
+            marketing-data) C="marketing --office india --dry" ;;
             "")           C="$MODE --office $OFFICE"
                           [ -n "$DAY" ] && C="$C --day $DAY"
                           [ "$DRY" = "true" ] && C="$C --dry"

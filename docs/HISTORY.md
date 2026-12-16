@@ -268,7 +268,7 @@ Asked: 9:30 AM Mon–Sat email for the marketing department (CC Boota): yesterda
 retained for all 3 offices (Counselor, OTC, Manager + Sales Canada), new leads still untouched on Reema/Rakesh/Boota/
 Mannveer, branch tables (name, role, created, cold, owned this month, retained this month, ROI, rank), full cold-lead
 list (member, lead, phone, last note); own GitHub Action; Supabase + dashboard Marketing tab. A 2nd daily marketing email
-was mentioned but not described yet. Done: AGENTS §4c. TEST only until Mannveer says live.
+was mentioned but not described yet. Done: AGENTS §4c. 03:28: Boota removed from CC; "Leads assigned" renamed "Leads with team" (108 created vs 111 with team = +4 given by Boota/Mannveer, −1 moved to Reema); full names; new "Suggested for the best leads" section (rule ≥50% calls with proper note added after Palak showed up with 0 notes). 03:48: went LIVE; dashboard Marketing tab gets This month / Last month / Custom range (from 1st of last month); history back-filled from 1 Nov; Sunday data-only run.
 
 **Open questions to Mannveer:** count CAD/GBP payments (convert?) · count instalments SP 2/3/4? · target per officer
 (assumed) or whole team? · assigned-time rule OK? · when to switch `filing.live: true`.

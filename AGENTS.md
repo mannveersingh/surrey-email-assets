@@ -213,7 +213,7 @@ the real To/CC), even when TEST_MODE=0. Mannveer switches to `true` himself when
   Caseworker list = Office_Location Ludhiana/Karnal only (Canada never listed).
 
 ## 4c. MARKETING team daily lead report (since 17 Dec 2026 – `worker/src/marketing.py`, template `marketing_engine.py`)
-To Reema + Rakesh (Marketing Department), no CC (Boota removed 17 Dec) (`settings.yaml → marketing`). `marketing.live: false` = TEST (Mannveer only).
+To Reema + Rakesh (Marketing Department), no CC (Boota removed 17 Dec) (`settings.yaml → marketing`). **LIVE since 17 Dec 2026** (`marketing.live: true`; false = TEST, Mannveer only). Sunday job `marketing-data` (pg_cron `email-backup-marketing-data` `1 4 * * 0`) saves Saturday's data for the dashboard, no email. History: manual run with `day=2026-11-01:2026-12-15` + dry → builds/saves every day, never emails. "Leads with team" = new leads of the day now owned by the team. Section "Suggested for the best leads": top 3 per branch, 5+ calls, ≥50% with a proper note (20+ chars, call or lead note same day), no warning; score 40% notes + 40% ROI + 20% calls.
 Job `marketing` (pg_cron `email-backup-marketing` `1 4 * * 1-6` = 9:31 AM IST; queues behind the 9:30 India staff run),
 watchdog slot 09:31, dedupe key `marketing:<day>`. Report day = yesterday (India day). Team = Counselor + OTC (India,
 branches Ludhiana/Karnal) and Manager / Sales Canada Team (Surrey). Sections: KPIs (created, assigned, COLD, retained

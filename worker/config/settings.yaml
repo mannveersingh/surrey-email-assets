@@ -153,7 +153,7 @@ filing:
 # MARKETING TEAM daily Sales Team Lead Report (Mannveer 17 Dec 2026) – sent at the end of the 9:30 AM India staff run.
 marketing:
   enabled: true
-  live: false                      # false = TEST: only Mannveer gets it, marked [TEST]
+  live: true                       # LIVE since 17 Dec 2026 (Mannveer). false = TEST: only Mannveer gets it
   to: "reema@surreyic.ca,rakesh@surreyic.ca"      # Marketing Department (Reema Rawalia, Rakesh)
   cc: ""                                          # no CC (Mannveer 17 Dec 01:21 – Boota removed)
   watch_owners:                    # "new lead still untouched" check – leads created yesterday still on these owners

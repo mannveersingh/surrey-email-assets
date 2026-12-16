@@ -135,7 +135,7 @@ def suggestions(cfg, z, users, U, a, b):
     return out
 
 
-def build(cfg, z, day):
+def build(cfg, z, day, cold_pre=None):
     tz = ZoneInfo(cfg["offices"]["india"]["tz"])
     now = datetime.now(tz)
     d = datetime.strptime(day, "%Y-%m-%d").date()
@@ -154,7 +154,7 @@ def build(cfg, z, day):
                    f"Date_Confirmation = '{day}')")
     ret_m = z.coql("select Counselor_Owner from Deals where (Initial_Payment_Confirmation = 'Yes' and "
                    f"Date_Confirmation between '{_first_day(d).isoformat()}' and '{day}')")
-    cold = cold_leads(z, a, b, now)
+    cold = ([dict(c) for c in cold_pre if a <= c["at"] <= b] if cold_pre is not None else cold_leads(z, a, b, now))
     notes = last_notes(z, [c["id"] for c in cold])
     for c in cold:
         c["note"] = notes.get(c["id"], "")
@@ -225,6 +225,24 @@ def save_to_dashboard(data):
         print("::warning::Marketing data not saved:", type(e).__name__)
 
 
+def backfill(cfg, z, first, last):
+    """Dashboard history (Mannveer 17 Dec): build + save every day first..last (no email). Cold-lead history is read
+    once for the whole range, then split by day."""
+    tz = cfg["offices"]["india"]["tz"]
+    a0, _ = D.day_window(tz, first)
+    _, b1 = D.day_window(tz, last)
+    pre = cold_leads(z, a0, b1, datetime.now(ZoneInfo(tz)))
+    print(f"Backfill {first} .. {last}: {len(pre)} cold-lead changes found")
+    d, end = datetime.strptime(first, "%Y-%m-%d").date(), datetime.strptime(last, "%Y-%m-%d").date()
+    while d <= end:
+        try:
+            save_to_dashboard(build(cfg, z, d.isoformat(), pre))
+            print("saved", d.isoformat())
+        except Exception as e:
+            print(f"::warning::day {d.isoformat()} skipped: {type(e).__name__}")
+        d += timedelta(days=1)
+
+
 def run(args, cfg, z, send, label):
     import marketing_engine as ME
     mk = cfg.get("marketing") or {}
@@ -232,23 +250,27 @@ def run(args, cfg, z, send, label):
         return
     tz = cfg["offices"]["india"]["tz"]
     import state as S
+    if args.day and ":" in args.day:                 # --day 2026-11-01:2026-12-16 → dashboard history only, never an email
+        first, last = args.day.split(":", 1)
+        return backfill(cfg, z, first, last)
     today = datetime.now(ZoneInfo(tz)).date()
+    day = args.day or D.report_day(cfg, "india")
+    if args.dry:                                     # data only: dashboard row, no email (also the Sunday run for Saturday)
+        save_to_dashboard(build(cfg, z, day)); print("Marketing data only (no email):", day); return
     if (today.weekday() == 6 or today.isoformat() in cfg["offices"]["india"].get("holidays", [])) and not (args.day or args.force):
         print("Sunday / India holiday – no marketing email"); return
-    day = args.day or D.report_day(cfg, "india")
     test = cfg["test_mode"] or not mk.get("live")
     if S.already_sent(("test:" if test else "") + f"marketing:{day}") and not args.force:
         print("Marketing email already sent for this day – skipped"); return
     data = build(cfg, z, day)
-    if not args.dry:
-        save_to_dashboard(data)
+    save_to_dashboard(data)
     html = ME.marketing_email(data)
     live = bool(mk.get("live"))
     saved = cfg["test_mode"]
     cfg["test_mode"] = saved or not live           # TEST (Mannveer only) until marketing.live = true
     try:
         res = send(z, cfg, f"marketing:{day}", mk["to"], f"Daily Sales Team Lead Report – {label(day)}", html,
-                   mk.get("cc"), args, tz, "Marketing")
+                   mk.get("cc"), args, tz, "")   # who="" – subject has no person name
     finally:
         cfg["test_mode"] = saved
     print(f"Marketing email: {res} ({'LIVE' if live and not saved else 'TEST – Mannveer only'})")
