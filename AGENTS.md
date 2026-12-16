@@ -75,7 +75,7 @@ add a section to it at the end of every session.
 | **Filing 4 PM reminder – India** (§4b) | each filing officer, CC charan@surreyic.ca + ratika@surreyic.ca | – (GitHub only) | 4:00 PM IST (`job=filing-4pm`) | – |
 | **Filing Team Report – Charnjeet Kaur (filing head)** (§4b) | charan@surreyic.ca, CC ratika@surreyic.ca | – | 10:00 AM IST (same `filing` run) | – |
 | **Filing Evening Summary (WhatsApp format)** (§4b) | charan@surreyic.ca | – | 5:50 PM IST (`job=filing-evening`) | – |
-| **Daily Sales Team Lead Report – Marketing** (§4c) | reema@surreyic.ca, rakesh@surreyic.ca, CC bsidhu@surreyic.com | – | 9:31 AM IST (`job=marketing`) | – |
+| **Daily Sales Team Lead Report – Marketing** (§4c) | reema@surreyic.ca, rakesh@surreyic.ca (no CC) | – | 9:31 AM IST (`job=marketing`) | – |
 
 Claude.ai task IDs: India 9:30 `trig_01HbcbTNbaHUjJXHrJQCUXMT` · Canada 9:30 `trig_01SnPriXuiu5cMZ12dUm85T8` ·
 India 3 PM `trig_01TBfgXqeYbfzTWFqaS5D74u` · Canada 3 PM `trig_01GpdnEqUGuA6vNkg1MuC341` · Boss `trig_013LSrkGx7rNbYvb1RS7wiDA` ·
@@ -213,7 +213,7 @@ the real To/CC), even when TEST_MODE=0. Mannveer switches to `true` himself when
   Caseworker list = Office_Location Ludhiana/Karnal only (Canada never listed).
 
 ## 4c. MARKETING team daily lead report (since 17 Dec 2026 – `worker/src/marketing.py`, template `marketing_engine.py`)
-To Reema + Rakesh (Marketing Department), CC Boota (`settings.yaml → marketing`). `marketing.live: false` = TEST (Mannveer only).
+To Reema + Rakesh (Marketing Department), no CC (Boota removed 17 Dec) (`settings.yaml → marketing`). `marketing.live: false` = TEST (Mannveer only).
 Job `marketing` (pg_cron `email-backup-marketing` `1 4 * * 1-6` = 9:31 AM IST; queues behind the 9:30 India staff run),
 watchdog slot 09:31, dedupe key `marketing:<day>`. Report day = yesterday (India day). Team = Counselor + OTC (India,
 branches Ludhiana/Karnal) and Manager / Sales Canada Team (Surrey). Sections: KPIs (created, assigned, COLD, retained

@@ -155,7 +155,7 @@ marketing:
   enabled: true
   live: false                      # false = TEST: only Mannveer gets it, marked [TEST]
   to: "reema@surreyic.ca,rakesh@surreyic.ca"      # Marketing Department (Reema Rawalia, Rakesh)
-  cc: "bsidhu@surreyic.com"                       # Boota Sidhu (Mannveer 17 Dec)
+  cc: ""                                          # no CC (Mannveer 17 Dec 01:21 – Boota removed)
   watch_owners:                    # "new lead still untouched" check – leads created yesterday still on these owners
     "1126240000001596001": "Reema Rawalia"
     "1126240000001769015": "Rakesh"
