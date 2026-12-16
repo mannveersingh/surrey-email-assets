@@ -45,17 +45,25 @@ def _roi(v, best):
     return f'<b style="color:{col};white-space:nowrap;">{v:g}%{crown}</b>'
 
 
+def _names(d):
+    n = [E(x) for x in (d.get("watch_names") or ["Reema Rawalia", "Rakesh", "Boota Sidhu", "Mannveer Singh"])]
+    return ", ".join(n[:-1]) + " or " + n[-1] if len(n) > 1 else "".join(n)
+
+
 def marketing_email(d):
     tot = d["tot"]
     unt = d["untouched"]
     body = kpis([(str(d["created_all"]), "Leads created", DEEP),
-                 (str(d["assigned_all"]), "Leads assigned", DEEP),
+                 (str(d["assigned_all"]), "Leads with team", DEEP),
                  (str(d["cold_all"]), "Marked cold", RED if d["cold_all"] else GREEN),
                  (str(d["ret_all"]), "Retained (paid)", GREEN if d["ret_all"] else GREY),
                  (str(len(unt)), "New leads untouched", RED if unt else GREEN)])
     body += section(f'<p style="margin:0 0 10px;">Hi <b>Marketing Team</b>,</p>'
                     f'<p style="margin:0;">Here is the sales team lead report for <b>{E(d["date_label"])}</b> – all three offices '
-                    f'(Ludhiana, Karnal, Surrey/Canada), roles Counselor, OTC, Manager Canada Team and Sales Canada Team.</p>')
+                    f'(Ludhiana, Karnal, Surrey/Canada), roles Counselor, OTC, Manager Canada Team and Sales Canada Team.</p>'
+                    f'<p style="margin:8px 0 0;font-size:12px;color:{GREY};"><b>Leads with team</b> = new leads from yesterday that a team member owns now'
+                    f' – includes {d.get("given_in", 0)} given to the team by others (e.g. marketing) and leaves out {d.get("moved_out", 0)} the team created '
+                    f'that moved out (e.g. made cold → Reema).</p>')
 
     # 1. yesterday by office
     rows = []
@@ -66,8 +74,8 @@ def marketing_email(d):
     rows.append(['<b>All offices</b>', f'<b>{sum(t["created"] for t in tot.values())}</b>', f'<b>{sum(t["assigned"] for t in tot.values())}</b>',
                  f'<b>{sum(t["cold"] for t in tot.values())}</b>', f'<b>{d["ret_all"]}</b>'])
     body += section(h(f"📊 Yesterday by office – {E(d['date_label'])}") +
-                    _table(["Office", "Created", "Assigned", "Cold", "Retained"], rows, ["left", "center", "center", "center", "center"]) +
-                    f'<p style="margin:8px 0 0;font-size:11.5px;color:{GREY};">Created = leads created by the team. Assigned = new leads now owned by the team. '
+                    _table(["Office", "Created", "With team", "Cold", "Retained"], rows, ["left", "center", "center", "center", "center"]) +
+                    f'<p style="margin:8px 0 0;font-size:11.5px;color:{GREY};">Created = leads created by the team. With team = new leads now owned by the team. '
                     f'Cold = leads the team set to Lead Type “Cold” (moved to Reema). Retained = paid (Initial Payment Confirmation = Yes).'
                     + (f' {d["cold_all"] - d["cold_team"]} cold lead(s) were set by staff outside these roles (included in the list below).' if d["cold_all"] > d["cold_team"] else "")
                     + '</p>')
@@ -78,12 +86,28 @@ def marketing_email(d):
                f'{E(u["owner"])}<div style="font-size:11px;color:{GREY};margin-top:2px;">{E(u["source"])} · {E(u["office"])} · {u["created"].strftime("%I:%M %p").lstrip("0") if u["created"] else ""}</div>',
                _open(u["id"])] for u in unt[:40]]
         body += section(h(f"🚨 New leads from yesterday with NO call and NO note ({len(unt)})", RED) +
-                        alert('These leads were created yesterday and are still on <b>Reema, Rakesh, Boota or Mannveer</b> with no call and no note. '
+                        alert(f'These leads were created yesterday and are still on <b>{_names(d)}</b> with no call and no note. '
                               '<b>Call them or assign them to the team today.</b>') + '<div style="height:10px;"></div>' +
                         _table(["Lead", "Owner · source", ""], r2) +
                         (f'<p style="margin:6px 0 0;font-size:12px;color:{GREY};">+ {len(unt) - 40} more in Zoho CRM</p>' if len(unt) > 40 else ""))
     else:
-        body += section(h("🚨 New leads with no call / note", GREEN) + alert("<b>Every new lead from yesterday on Reema, Rakesh, Boota or Mannveer already has a call or a note.</b>", "green"))
+        body += section(h("🚨 New leads with no call / note", GREEN) + alert(f"<b>Every new lead from yesterday on {_names(d)} already has a call or a note.</b>", "green"))
+
+    # suggestion: who should get the best leads
+    srows = []
+    for br, name in BR_ORDER:
+        for i, p in enumerate((d.get("suggest") or {}).get(br, []), 1):
+            q = round(100 * p["noted"] / p["calls"]) if p["calls"] else 0
+            srows.append([f'<b style="color:{GREEN};">{"⭐" if i == 1 else i}</b>',
+                          f'<b style="white-space:nowrap;">{E(p["name"])}</b><div style="font-size:11px;color:{GREY};white-space:nowrap;">{E(p["role"])} · {E(name)}</div>',
+                          f'{p["calls"]} calls · <b>{p["noted"]}</b> with a proper note ({q}%)<div style="font-size:11px;color:{GREY};margin-top:2px;">'
+                          f'{p["ret_m"]} retained this month · ROI {p["roi"]:g}%</div>'])
+    if srows:
+        body += section(h("⭐ Suggested for the best leads", GREEN) +
+                        alert("<b>These team members are working well and write proper call notes.</b> Please give them the best (hot) leads first.", "green") +
+                        '<div style="height:10px;"></div>' + _table(["", "Team member", "Why"], srows, ["center", "left", "left"]) +
+                        f'<p style="margin:8px 0 0;font-size:11.5px;color:{GREY};">Top 3 per branch. Score = 40% call-note quality yesterday (a note of 20+ characters '
+                        f'on the same lead, same day) + 40% ROI this month + 20% calls made yesterday. Not suggested: fewer than 5 calls yesterday, or a current warning.</p>')
 
     # 2. branch tables
     for br, name in BR_ORDER:

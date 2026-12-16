@@ -105,6 +105,34 @@ def untouched(z, cfg, a, b):
             for r in rows if r["id"] not in touched]
 
 
+PROPER_NOTE = 20      # a "proper" call note has at least this many characters (not just "ok" / "busy")
+MIN_CALLS = 5         # fewer completed calls yesterday → not suggested
+
+
+def suggestions(cfg, z, users, U, a, b):
+    """Who should get the best leads (Mannveer 17 Dec). Per member, yesterday: completed calls and how many of them
+    have a proper note (same person, same lead, same day, >= PROPER_NOTE characters); plus ROI this month (filled in
+    build). Score = 40% note quality + 40% ROI + 20% activity. Not suggested: < MIN_CALLS calls, or a current warning."""
+    import state as S
+    W = f"between '{D.iso(a)}' and '{D.iso(b)}'"
+    calls = z.coql(f"select Owner, What_Id, Call_Duration, Call_Type, Outgoing_Call_Status from Calls "
+                   f"where (Owner in ({U}) and Call_Start_Time {W})")
+    notes = z.coql(f"select Created_By, Parent_Id, Note_Content from Notes where (Created_By in ({U}) and Created_Time {W})")
+    good = set()
+    for n in notes:
+        if len((n.get("Note_Content") or "").strip()) >= PROPER_NOTE and n.get("Parent_Id"):
+            good.add(((n.get("Created_By") or {}).get("id"), n["Parent_Id"].get("id")))
+    strike = S.load("strike_log.json", {})
+    out = {}
+    for u in users:
+        uid = u["id"]
+        mine = [c for c in calls if (c.get("Owner") or {}).get("id") == uid and c.get("Call_Duration")
+                and c.get("Call_Type") != "Missed" and c.get("Outgoing_Call_Status") != "Cancelled"]
+        noted = sum(1 for c in mine if c.get("What_Id") and (uid, c["What_Id"].get("id")) in good)
+        out[uid] = {"calls": len(mine), "noted": noted, "warning": int((strike.get(uid) or {}).get("level", 0) or 0)}
+    return out
+
+
 def build(cfg, z, day):
     tz = ZoneInfo(cfg["offices"]["india"]["tz"])
     now = datetime.now(tz)
@@ -117,7 +145,7 @@ def build(cfg, z, day):
     W = lambda s, e: f"between '{D.iso(s)}' and '{D.iso(e)}'"
 
     created_y = z.coql(f"select Created_By, Owner from Leads where (Created_By in ({U}) and Created_Time {W(a, b)})")
-    assigned_y = z.coql(f"select Owner from Leads where (Owner in ({U}) and Created_Time {W(a, b)})")
+    assigned_y = z.coql(f"select Owner, Created_By from Leads where (Owner in ({U}) and Created_Time {W(a, b)})")
     created_m = z.coql(f"select Created_By from Leads where (Created_By in ({U}) and Created_Time {W(m0, b)})")
     owned_m = z.coql(f"select Owner from Leads where (Owner in ({U}) and Created_Time {W(m0, b)})")
     ret_y = z.coql("select Counselor_Owner, Deal_Name from Deals where (Initial_Payment_Confirmation = 'Yes' and "
@@ -129,6 +157,10 @@ def build(cfg, z, day):
     for c in cold:
         c["note"] = notes.get(c["id"], "")
     unt = untouched(z, cfg, a, b)
+    team_set = set(ids)
+    given_in = sum(1 for x in assigned_y if (x.get("Created_By") or {}).get("id") not in team_set)
+    moved_out = sum(1 for x in created_y if (x.get("Owner") or {}).get("id") not in team_set)
+    sugg = suggestions(cfg, z, users, U, a, b)
 
     cnt = lambda rows, key, uid: sum(1 for x in rows if (x.get(key) or {}).get("id") == uid)
     per = []
@@ -146,6 +178,20 @@ def build(cfg, z, day):
         for i, p in enumerate(rows, 1):
             p["rank"] = i
 
+    sg = []
+    max_calls = max([v["calls"] for v in sugg.values()] or [1]) or 1
+    for p in per:
+        v = sugg.get(p["id"], {})
+        p.update({"calls_y": v.get("calls", 0), "noted_y": v.get("noted", 0), "warning": v.get("warning", 0)})
+        if p["calls_y"] < MIN_CALLS or p["warning"]:
+            continue
+        q = p["noted_y"] / p["calls_y"]
+        p["score"] = round(40 * q + 40 * min(p["roi"], 25) / 25 + 20 * p["calls_y"] / max_calls, 1)
+        sg.append(p)
+    top = {br: sorted([p for p in sg if p["branch"] == br], key=lambda p: -p["score"])[:3] for br, _ in BR_ORDER}
+    sugg = {br: [{"id": p["id"], "name": p["name"], "role": p["role"], "calls": p["calls_y"], "noted": p["noted_y"],
+                  "roi": p["roi"], "ret_m": p["ret_m"], "score": p["score"]} for p in t] for br, t in top.items()}
+
     team_ids = set(ids)
     by_branch = {u["id"]: u["branch"] for u in users}
     tot = {br: {"created": sum(p["created_y"] for p in per if p["branch"] == br),
@@ -155,7 +201,9 @@ def build(cfg, z, day):
     return {"day": day, "date_label": d.strftime("%A, %d %b %Y"), "month_label": d.strftime("%B %Y"),
             "per": per, "tot": tot, "cold": cold, "untouched": unt,
             "cold_all": len(cold), "cold_team": sum(1 for c in cold if c["by_id"] in team_ids),
-            "ret_all": len(ret_y), "created_all": len(created_y), "assigned_all": len(assigned_y)}
+            "ret_all": len(ret_y), "created_all": len(created_y), "assigned_all": len(assigned_y),
+            "given_in": given_in, "moved_out": moved_out, "suggest": sugg,
+            "watch_names": list((cfg.get("marketing") or {}).get("watch_owners", {}).values())}
 
 
 def save_to_dashboard(data):

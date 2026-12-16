@@ -225,6 +225,10 @@ _md = {"day": "2026-12-16", "date_label": "Wednesday, 16 Dec 2026", "month_label
        "cold": [{"id": "1", "lead": "Sample Cold Lead", "phone": "+91 90000 00001", "office": "Karnal", "by_id": "m2", "by": "Counselor Two", "at": _t,
                  "note": "Client not interested right now – call again next month."}],
        "untouched": [{"id": "2", "lead": "Sample New Lead", "phone": "+91 90000 00002", "owner": "Marketing", "source": "Advertisement", "office": "Ludhiana", "created": _t}],
-       "cold_all": 8, "cold_team": 8, "ret_all": 3, "created_all": 8, "assigned_all": 19}
+       "cold_all": 8, "cold_team": 8, "ret_all": 3, "created_all": 8, "assigned_all": 19, "given_in": 4, "moved_out": 1,
+       "watch_names": ["Reema Rawalia", "Rakesh", "Boota Sidhu", "Mannveer Singh"],
+       "suggest": {"ludhiana": [{"id": "1", "name": "Test Counselor A", "role": "Counselor", "calls": 24, "noted": 22, "roi": 12.5, "ret_m": 3, "score": 80},
+                                {"id": "2", "name": "Test Counselor B", "role": "OTC Department", "calls": 18, "noted": 15, "roi": 8, "ret_m": 2, "score": 66}],
+                   "karnal": [], "surrey_canada": [{"id": "3", "name": "Test Sales C", "role": "Sales Canada Team", "calls": 9, "noted": 9, "roi": 0, "ret_m": 0, "score": 52}]}}
 open(os.path.join(OUT, "marketing_lead_report.html"), "w").write(MKE.marketing_email(_md))
 print("marketing preview written")
