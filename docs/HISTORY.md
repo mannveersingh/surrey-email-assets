@@ -266,13 +266,31 @@ tone still follows today (mood_level). Live from the next 9:30 AM run.
 **Open questions to Mannveer:** count CAD/GBP payments (convert?) · count instalments SP 2/3/4? · target per officer
 (assumed) or whole team? · assigned-time rule OK? · when to switch `filing.live: true`.
 
+## Session 16 Dec 2026 – health check ("make sure everything is good")
+Checked only (no code changed): last 400 Actions runs (11–16 Dec) = 0 failures; every pg_cron slot started on the minute
+(preview, boss, India/Canada 9:30 + 3 PM, filing 10 AM / 4 PM / 5:50 PM, copies, hourly watchdog). Logs of 15–16 Dec show
+real `SENT:` lines (TEST_MODE=0, filing LIVE): India 9 staff + Karnal + Ludhiana branch (3 absent = no email, by design),
+Canada 3 staff + Surrey branch, 3 PM reminders, filing 6 officers + head, evening summary, boss, preview; later slots
+"Already sent, skip". Kiro wrote all texts; emails 35–48 KB. Repo in sync, compiles, root copies = worker/src + runbook,
+no secrets in files or history, 0 secret-scanning / Dependabot alerts. All 28 previews rebuild and fit 360/390 px with and
+without <style>. Small: GitHub warns Node 20 actions (checkout@v4, setup-python@v5) – still run; upgrade some day.
+
+**Later the same day – equal boxes:** Mannveer: "sometimes boxes look uneven – make all boxes equal in all templates, more
+professional" (screens: warning-preview KPI row; boss 🎯 office cards and 🏁 target cards where "Surrey Canada" wraps).
+Done in `email_engine.py` only (AGENTS §10, 16 Dec): KPI boxes same height per email, boss cards as one table row.
+Measured with Playwright on every preview (7 widths, with/without <style>, with/without flex): 0 uneven (before: 280).
+Previews + screenshots rebuilt; root copy `surrey-email-engine.py` synced; emails ~0.5 KB bigger.
+Then Mannveer (staff phone screenshot 4+1+4+1): "why single boxes on their own line – max 3 lines, 4 / 4 / 2, fix in all
+templates". Done: both KPI lists flow as one set and rows split evenly (5 → 3+2 phones, 10 → 4+4+2 phones, 5+5 desktop); 0 lone
+boxes at 360/390/430/600/768/1200 px with and without <style> (AGENTS §10).
+
 ---
 
 ## Open items / reminders
 
 | When | What |
 |---|---|
-| When Mannveer approves the filing test emails | Set `filing.live: true` in `worker/config/settings.yaml` (needs TEST_MODE=0 too). |
+| Before Mon 21 Dec 2026 | Filing target period 11–20 Dec ends – set the next period in dashboard tab **Filing targets** (else only the ₹66,000 daily fallback, no period card). (`filing.live` is already true since 14 Dec.) |
 | Any time | Claude.ai email tasks are PAUSED (11 Dec) and GitHub is the main sender. The 14 Dec switch-back was switched off. If Mannveer turns the Claude tasks on again, run PART B of `supabase/claude_off_mode.sql` first. |
 | Only if Claude tasks are switched back on | Mannveer uploads the new runbook **and both engine files** (`surrey-daily-email-runbook.md`, `surrey-email-engine.py`, `surrey-email-engine-extra.py` in the repo root = copies of docs/RUNBOOK.md and worker/src/email_engine*.py) to the Claude.ai project, so Claude runs follow 12.8 for the 20 Dec result. |
 | Mon 21 Dec 2026 | First automatic result day for the 20 Dec target (Sunday deadline → Monday email). |

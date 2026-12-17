@@ -310,6 +310,14 @@ The Claude.ai project must hold the same text as this repo: `docs/RUNBOOK.md` �
 `worker/src/email_engine_extra.py` → `claude/surrey-email-engine-extra.py`. After changing one side, copy it to the other.
 
 ## 10. Change log
+- 2026-12-16 – Mannveer: **no uneven boxes, no box alone on a line**. `kpis()` (email_engine.py): all boxes of one email have the
+  same height (one number size; label area reserves the longest label's lines – `_label_lines()`, em-based, + `.m1–.m4` phone /
+  `.d1–.d4` desktop classes; flex stretches each row). `rows2` now flows WITH the first list (staff 5+5 = 4+4+2 on phones, was
+  4+1+4+1). `_kpi_layout(n)` picks width / min-width (+ `.k3/.k4` @media) so rows split evenly: 3 = one row · 5 = one row desktop,
+  3+2 phones · 10 = 5+5 desktop, 4+4+2 phones. Measured box area: 290–360 px on 360–430 px phones without @media, 340–410 with.
+  Boss 🏁 target cards and 🎯 office cards = one table row (`card_row()`), equal in every mail app. Checked with Playwright on all
+  28 templates (320–1200 px, with/without <style>, with/without flex): 0 uneven, 0 lone boxes on phones and desktop.
+  Only gap: 5 boxes in a 480–560 px window that drops <style> still show 4+1 (no phone is that wide).
 - 2026-12-13 – **India filing department emails** (§4b): 10 AM report + 4 PM reminder, second-payment collection targets,
   where-to-collect list, 24-hour stage rule, attendance. Dashboard tab *Filing targets*. TEST only (Mannveer) until he says live.
 - 2026-12-11 (morning) – Mannveer: **staff must never see that emails are automated.** No "automated / generated /
