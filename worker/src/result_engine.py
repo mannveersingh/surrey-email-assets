@@ -29,7 +29,7 @@ def notice_email(d):
     until, at = E(d["until"]), E(d["at"])
     body = section(
         f'<p style="margin:0 0 12px;">Dear <b>{E(d["manager"])}</b>,</p>'
-        + graphic("result-day-noon", f'Pending work until {d["until"]} – results at {d["at"]}')
+        + graphic("result-day-v3", f'Pending work until {d["until"]} – results at {d["at"]}')
         + f'<p style="margin:0 0 12px;">Today is the result day for the retainment target ending on <b>{E(d["deadline_label"])}</b>. '
           f'The results will be announced at <b>{at}</b>.</p>'
         + f'<p style="margin:0 0 14px;">Please inform all staff members that <b>any pending work must be completed before {until}</b>: '
@@ -119,8 +119,7 @@ def branch_termination(t, manager):
     t: {name, sent, result, review, month}"""
     r, v = t["result"], t["review"]
     first = E(t["name"].split()[0])
-    letter = (f"The official termination letter was sent to {first} today." if t["sent"] else
-              "The official termination letter is waiting for management approval and will be sent separately.")
+    letter = f"The official termination letter was sent to {first} today, with a copy to you." if t["sent"] else ""
     return section(h(f'Termination – {E(t["name"])}', RED) + alert(
         f'{badge("TERMINATED – WARNING 4", "final")}<br><b style="font-size:14.5px;">{E(t["name"])} is terminated.</b> {letter}<br>'
         f'Target: {r["done"]} of {r["target"]} retained, {r["short"]} short. '
