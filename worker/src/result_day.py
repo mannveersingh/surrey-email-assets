@@ -166,7 +166,7 @@ def activity(z, cfg, office, users, start, end):
     z.token()                                  # one login before the parallel reads
     with ThreadPoolExecutor(4) as ex:
         res = list(ex.map(person, users))
-    print(f"Activity review read in {time.time() - t0:.0f} s")
+    print(f"Period data read in {time.time() - t0:.0f} s")
     return {u["id"]: r for u, r in zip(users, res)}
 
 

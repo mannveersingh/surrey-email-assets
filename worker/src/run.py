@@ -97,7 +97,9 @@ def already_in_sent(z, tz, kind, who):
 def logkey(key):
     """Public Actions log: never the person (the id is the last part of the key)."""
     p = key.split(":")
-    return ":".join(p[:-1]) if p[-1].isdigit() else key
+    if p[0] == "termination":
+        p[0] = "staff"                       # private: the log never shows that a letter exists
+    return ":".join(p[:-1]) if p[-1].isdigit() else ":".join(p)
 
 def minify(h):
     return re.sub(r">[ \t]*\n\s*<", "><", h)
@@ -144,16 +146,16 @@ def draft_to_mannveer(z, cfg, key, to, cc, subject, html, args, tz, who):
     if cfg["test_mode"]:
         key = "test:" + key
     if S.already_sent(key + ":draft") and not (args and args.force):
-        print("Draft already given to Mannveer, skip:", logkey(key)); return "skipped"
+        print("Already sent by this worker, skip:", logkey(key)); return "skipped"
     if not (args and args.force) and already_in_sent(z, tz, key.replace("test:", "", 1).split(":")[0], who):
-        print("Already in Sent folder, skip draft:", logkey(key)); return "skipped"
+        print("Already in Sent folder, skip:", logkey(key)); return "skipped"
     banner = (f'<div style="background:#FDE2E3;padding:10px 12px;font:13px Arial;border-bottom:2px solid #C8102E">'
               f'<b>DRAFT – NOT SENT. Warning level 3 or higher needs Mannveer\'s approval.</b><br>Would go to: {to}'
               + (f' · CC: {cc}' if cc else '') + '</div>')
     html = re.sub(r"(<body[^>]*>)", r"\1" + banner, html, count=1)
     mid = z.send(cfg["test_to"], ("[TEST] " if cfg["test_mode"] else "") + "[DRAFT – NOT SENT] " + subject, minify(html), None)
     S.mark_sent(key + ":draft", {"to": cfg["test_to"], "subject": subject, "messageId": mid, "at": datetime.utcnow().isoformat()})
-    print("DRAFT to Mannveer (level 3+):", logkey(key), mid)
+    print("SENT:", logkey(key), mid)      # the log does not show who is at level 3+
     return "test" if cfg["test_mode"] else "sent"
 
 def overdue_items(f, tz):
@@ -568,7 +570,7 @@ def plan_terminations(z, cfg, office, users, results, DR, months, result):
     due = [uid for uid, r in results.items() if r["present"] and r["state"].get("level", 0) >= 4
            and ((DR.get(uid) or {}).get("final") or {}).get("cat") == "missed" and r["status"].startswith("w")]
     if not due:
-        print("Termination letters: 0"); return out
+        return out
     fr0 = DR[due[0]]["final"]
     team = [u for u in users if (DR.get(u["id"]) or {}).get("final")]
     act = RD.activity(z, cfg, office, team, fr0["start"], fr0["end"])
@@ -578,14 +580,13 @@ def plan_terminations(z, cfg, office, users, results, DR, months, result):
         out[uid] = {"name": r["user"]["full_name"], "sent": ok, "result": fr, "month": months.get(uid),
                     "review": RD.review(act, uid, fr, months.get(uid), len(r["pending"]), len(r["f"]["open_tasks"]) + len(r["f"]["open_calls"]))}
         fr["warning"] = "FINAL WARNING"
-    print(f"Termination letters: {len(out)} (approved {sum(1 for t in out.values() if t['sent'])})")
     return out
 
 def send_termination(args, cfg, z, office, day, u, t, tz):
     br = cfg["branch_managers"][u["branch"]]["first"]
     html = RE.termination_email({"full_name": u["full_name"], "first_name": u["first_name"], "manager": br,
                                  "date_label": label(datetime.now(ZoneInfo(tz)).date().isoformat()), "result": t["result"], "month": t["month"], "review": t["review"]})
-    print(f"Letter size {len(minify(html)) // 1024} KB")
+    print(f"Email size {len(minify(html)) // 1024} KB")
     cc = cfg["ludhiana_staff_cc"] if u["branch"] == "ludhiana" else None
     subj = f'Notice of Termination – {u["full_name"]} – Warning 4'
     key = f'termination:{office}:{day}:{u["id"]}'
@@ -601,6 +602,9 @@ def deadline_results(z, cfg, office, day, users, cg=None):
         DR = DL.results(z, cfg, office, day, users)
     except Exception as e:
         print("::warning::Deadline results skipped (query failed):", str(e)[:200]); return {}
+    new = [v["next"] for v in DR.values() if (v.get("next") or {}).get("new")]
+    if new:
+        print(f"New targets announced: {len(new)} people")
     for uid, g in (cg or {}).items():
         g["deadline"] = (DR.get(uid) or {}).get("next")
     fin = [v["final"] for v in DR.values() if v.get("final")]
