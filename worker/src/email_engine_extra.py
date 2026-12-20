@@ -103,6 +103,12 @@ def branch_email(d):
     verdict = ("The team is <b>on pace</b> for the monthly target." if d["on_pace"] else
                "The team is <b>behind pace</b> for the monthly target. Focus on the action plan below.")
     body += section(f'<p style="margin:0 0 12px;">Dear <b>{E(mgr)}</b>,</p><p style="margin:0 0 14px;">Here is the {E(br)} team\'s Zoho CRM report for <b>{E(d["date_label"])}</b> ({E(d.get("tz_label", "IST"))}). {verdict}</p>{bar}')
+    # the target result comes first (Mannveer, 21 Dec 2026)
+    if d.get("deadline_final"):
+        body += deadline_final_section(d["deadline_final"], mgr)
+        if d.get("terminations"):
+            import result_engine as RE          # lazy: only on a result day (runbook 12.9)
+            body += "".join(RE.branch_termination(t, mgr) for t in d["terminations"])
     # A
     body += section(h("A. Team performance") + numbered([
         f'Leads received: <b>{t["leads_in"]}</b> · contacted (call, note or scheduled call): <b>{t["contacted"]}</b>',
@@ -153,11 +159,6 @@ def branch_email(d):
                    f'<td style="padding:7px;border-bottom:1px solid {LINE};font-size:11px;color:{GREY};">{E(r.get("note",""))}</td></tr>')
         body += section(h("🕘 Attendance – check-in and check-out") + f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:12px;border:1px solid {LINE};border-collapse:separate;border-radius:8px;overflow:hidden;"><tr style="{GRAD}color:#fff;"><td style="padding:8px;font-weight:700;">Team member</td><td align="center" style="padding:8px;font-weight:700;">Check-in</td><td align="center" style="padding:8px;font-weight:700;">Check-out</td><td style="padding:8px;font-weight:700;">Note</td></tr>{ar}</table>'
                         + f'<p style="margin:6px 0 0;font-size:11.5px;color:{GREY};">Red = missing in Zoho People. Each person with a missing check-in or check-out has been asked for the reason in their own email (unless it was an approved half day). Please make sure they regularize it today.</p>')
-    if d.get("deadline_final"):
-        body += deadline_final_section(d["deadline_final"], mgr)
-        if d.get("terminations"):
-            import result_engine as RE          # lazy: only on a result day (runbook 12.9)
-            body += "".join(RE.branch_termination(t, mgr) for t in d["terminations"])
     if d.get("payment_requests"):
         body += payment_requests_section(d["payment_requests"], mgr)
     if d.get("deadline_rows"):

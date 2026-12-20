@@ -22,6 +22,7 @@ E = lambda t: html.escape(str(t)) if t is not None else ""
 CSS = """<style>
 .kpi{box-sizing:border-box}
 .mshow{display:none}
+@media only screen and (min-width:641px){.kpi .d1{min-height:1.3em!important} .kpi .d2{min-height:2.6em!important} .kpi .d3{min-height:3.9em!important} .kpi .d4{min-height:5.2em!important}}
 @media only screen and (max-width:640px){
  .wrap{padding:0!important}
  .card{border-radius:0!important;border-left:0!important;border-right:0!important}
@@ -33,6 +34,8 @@ CSS = """<style>
  .kpi{padding:8px 1px 7px!important;border-radius:7px!important}
  .kpi .n{font-size:16px!important}
  .kpi .kl{font-size:8.5px!important;margin-top:3px!important}
+ .kpi.k3{min-width:30%!important} .kpi.k4{min-width:22.4%!important}
+ .kpi .m1{min-height:1.3em!important} .kpi .m2{min-height:2.6em!important} .kpi .m3{min-height:3.9em!important} .kpi .m4{min-height:5.2em!important}
  .half,.third{padding:10px 8px!important}
  .tbl td{padding:6px 3px!important;font-size:10.5px!important}
  .tbl span{font-size:8.5px!important;padding:2px 4px!important;white-space:normal!important;line-height:1.3!important;border-radius:8px!important}
@@ -161,13 +164,55 @@ def shell(title, subtitle, body, width=640):
     out = phone_safe(out)
     return TH.recolor(out, t) if t else out
 
+_NARROW, _WIDE = set("iljtfrI.,:;'|!() /·-"), set("mwMW%@")
+
+def _label_lines(text, px=76, size=11):
+    """How many lines a label needs in the narrowest KPI box (86 px wide, phone without @media). Rough Arial widths, tuned 16 Dec 2026 on every preview label (never too low)."""
+    lines, cur = 1, 0.0
+    for word in str(text).split():
+        w = sum(size * (0.3 if ch in _NARROW else 0.85 if ch in _WIDE else 0.66 if ch.isupper() else 0.56) for ch in word)
+        add = w if cur == 0 else cur + size * 0.28 + w
+        if add > px and cur:
+            lines, cur = lines + 1, w
+        else:
+            cur = add
+    return lines
+
 def kpis(items, rows2=None):
-    if rows2:
-        a=kpis(items); b=kpis(rows2)
-        a=a[a.index('">')+2:a.rindex('</td></tr>')]; b=b[b.index('">')+2:b.rindex('</td></tr>')]
-        return f'<tr><td class="px" style="background:#fff;padding:20px 22px 10px;text-align:center;font-size:0;border-bottom:1px solid {LINE};">{a}<div style="height:2px;"></div>{b}</td></tr>'
-    cells = "".join(f"""<div class="kpi" style="display:inline-block;box-sizing:border-box;vertical-align:top;width:18.4%;min-width:86px;margin:0 0.8% 10px;background:#fff;border:1px solid {LINE};border-top:4px solid {c};border-radius:10px;padding:14px 6px 12px;text-align:center;{FONT}"><div class="n" style="font-size:{24 if len(str(n)) <= 4 else (20 if len(str(n)) <= 5 else (17 if len(str(n)) <= 6 else 15))}px;font-weight:800;color:{c};line-height:1.1;">{E(n)}</div><div class="kl" style="font-size:11px;color:{GREY};margin-top:6px;line-height:1.3;">{E(l)}</div></div>""" for n,l,c in items)
-    return f'<tr><td class="px" style="background:#fff;padding:20px 22px 10px;text-align:center;font-size:0;border-bottom:1px solid {LINE};">{cells}</td></tr>'
+    """KPI boxes (Mannveer 16 Dec 2026: no uneven boxes, no box alone on a line).
+    - all boxes of one email have the SAME height: one number size for the set, the label area reserves the lines of the
+      longest label (em, so the @media shrink keeps it equal), and flex stretches each row where the mail app supports it;
+    - rows2 is NOT a separate block any more: both lists flow as ONE set, so 5 + 5 staff boxes are 5+5 on desktop and
+      4+4+2 on phones (was 4+1+4+1);
+    - the box width / min-width is picked from the number of boxes so rows split evenly without @media (Zoho drops it):
+      3 boxes = one row · 5 = one row on desktop, 3+2 on phones · 10 = 5+5 desktop, 4+4+2 phones."""
+    allset = list(items) + list(rows2 or [])
+    return f'<tr><td class="px" style="background:#fff;padding:20px 22px 10px;text-align:center;font-size:0;border-bottom:1px solid {LINE};">{_kpi_row(allset)}</td></tr>'
+
+def _kpi_layout(n):
+    """(width %, min-width px, class) so n boxes wrap evenly. Desktop: at most 5 a row; phones: at most 4 a row.
+    Measured 16 Dec 2026: the box area is 290–360 px on 360–430 px phones without @media (Zoho) and 340–410 px with it.
+    min-width (px) gives the phone split without @media; class k3/k4 (@media) forces it exactly where @media works."""
+    d = -(-n // -(-n // 5))                     # desktop boxes per row, balanced (6 -> 3+3, 7 -> 4+3, 9 -> 5+4)
+    k = -(-n // -(-n // 4))                     # phone boxes per row, balanced (5 -> 3+2, 9 -> 3+3+3, 10 -> 4+4+2)
+    width = {4: 21.0, 3: 26.0}.get(d, 18.4) if n > 5 else 18.4
+    if n <= 3:
+        return width, 86, ""
+    return (width, 67, "k4") if k == 4 else (width, 91, "k3")   # 67: 4 fit 290 px, 5 do not fit 360 px · 91: 3 fit, 4 do not
+
+def _kpi_row(allset):
+    width, minw, cls = _kpi_layout(len(allset))
+    box = max(minw, width / 100 * 290)          # narrowest box: 360 px phone, no @media
+    mbox = max({"k3": 30.0, "k4": 22.4}.get(cls, 0) / 100 * 340, minw if not cls else 0, width / 100 * 340)   # with @media
+    longest = max(len(str(n)) for n, _, _ in allset)
+    size = 24 if longest <= 4 else (20 if longest <= 5 else (17 if longest <= 6 else 15))
+    size = max(13, min(size, int((box - 14) / (longest * 0.62))))
+    lines = max(_label_lines(l, px=box - 10) for _, l, _ in allset)
+    small = min(4, max(_label_lines(l, px=(mbox - 4) * 11 / 8.5 - 4) for _, l, _ in allset))   # phones WITH @media: 8.5px label
+    wide = min(4, max(_label_lines(l, px=width / 100 * 560 - 10) for _, l, _ in allset))   # desktop WITH <style> (box area 560–596 px)
+    k = f" {cls}" if cls else ""
+    cells = "".join(f"""<div class="kpi{k}" style="display:inline-block;box-sizing:border-box;vertical-align:top;width:{width}%;min-width:{minw}px;margin:0 0.8% 10px;background:#fff;border:1px solid {LINE};border-top:4px solid {c};border-radius:10px;padding:14px 6px 12px;text-align:center;{FONT}"><div class="n" style="font-size:{size}px;font-weight:800;color:{c};line-height:1.1;">{E(n)}</div><div class="kl m{small} d{wide}" style="font-size:11px;color:{GREY};margin-top:6px;line-height:1.3;min-height:{lines * 1.3:.1f}em;">{E(l)}</div></div>""" for n,l,c in allset)
+    return f'<div style="display:flex;flex-wrap:wrap;justify-content:center;">{cells}</div>'
 
 def h(text, color=DEEP):
     return f'<div style="font-size:15px;font-weight:800;color:{color};margin:0 0 12px;padding:2px 0 2px 10px;border-left:4px solid {RED};">{text}</div>'
@@ -797,32 +842,43 @@ def team_table(rows):
     return f'''<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="tbl tbw" style="font-size:12px;border:1px solid {LINE};border-collapse:separate;border-radius:8px;overflow:hidden;">
 <tr style="{GRAD}color:#fff;"><td style="padding:9px 8px;font-weight:700;">Team member</td>{th}<td style="padding:9px 8px;font-weight:700;">Status</td></tr>{out}</table>'''
 
+def card_row(cards):
+    """cards: [(class, top colour, padding, inner html)] -> ONE table row, so every card has the same height in every
+    mail app (Mannveer 16 Dec 2026: no uneven boxes). Same look as the old inline-block cards: 2 or 3 per row, phones too."""
+    n = len(cards); w = 31.9 if n >= 3 else 48.5; gap = (100 - n * w) / max(n - 1, 1)
+    tds = []
+    for i, (cls, col, pad, inner) in enumerate(cards):
+        if i: tds.append(f'<td style="width:{gap:.1f}%;font-size:0;">&nbsp;</td>')
+        tds.append(f'<td class="{cls}" valign="top" style="width:{w}%;box-sizing:border-box;background:#fff;border:1px solid {LINE};'
+                   f'border-top:4px solid {col};border-radius:10px;padding:{pad};text-align:left;vertical-align:top;{FONT}">{inner}</td>')
+    return (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;table-layout:fixed;'
+            f'margin:0 0 10px;"><tr>{"".join(tds)}</tr></table>')
+
 def office_card(o, third=False):
+    """One office card as a card_row() entry."""
     color, bg = {"HIGH PRIORITY":(RED,"#FDE4E6"),"WATCH":(AMBER,"#FFF6E8"),"STABLE":(GREEN,"#E7F7EE")}.get(o["verdict"],(GREY,"#EEF0F2"))
     r = "".join(f'<tr><td style="padding:6px 4px 6px 0;color:{GREY};font-size:11.5px;border-bottom:1px solid {LINE};">{E(k)}</td><td align="right" style="padding:6px 0;font-weight:700;font-size:12px;border-bottom:1px solid {LINE};white-space:nowrap;">{E(v)}</td></tr>' for k,v in o["rows"])
-    w = "31.9%;margin:0 0.7% 10px" if third else "48.5%;margin:0 0.7% 10px"
-    return f'''<div class="{"third" if third else "half"}" style="display:inline-block;box-sizing:border-box;vertical-align:top;width:{w};background:#fff;border:1px solid {LINE};border-top:4px solid {color};border-radius:10px;padding:14px {"10px" if third else "16px"};text-align:left;{FONT}">
-<div style="font-size:15px;font-weight:800;color:{DEEP};">{o["flag"]} {E(o["name"])}</div>
+    inner = f'''<div style="font-size:15px;font-weight:800;color:{DEEP};">{o["flag"]} {E(o["name"])}</div>
 <div style="margin:6px 0 10px;"><span style="display:inline-block;background:{bg};color:{color};font-size:10.5px;font-weight:800;padding:3px 8px;border-radius:999px;line-height:1.3;">{E(o["verdict"])}</span></div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0">{r}</table></div>'''
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0">{r}</table>'''
+    return ("third" if third else "half", color, "14px 10px" if third else "14px 16px", inner)
 
 def target_cards(T, month_label):
     """T: [{flag, name, target, mtd, day, days_left, needed_per_day, on_pace}]"""
-    cards=""
+    cards=[]
     for t in T:
         pct = round(100*t["mtd"]/t["target"]) if t["target"] else 0
         col = GREEN if t["on_pace"] else (AMBER if pct >= 50 else RED)
         tag = badge("ON PACE","ok") if t["on_pace"] else badge("BEHIND PACE","w")
-        cards += f'''<div class="third" style="display:inline-block;box-sizing:border-box;vertical-align:top;width:31.9%;margin:0 0.7% 10px;background:#fff;border:1px solid {LINE};border-top:4px solid {col};border-radius:10px;padding:14px 10px 12px;text-align:left;{FONT}">
-<div style="font-size:14px;font-weight:800;color:{DEEP};">{t["flag"]} {E(t["name"])}</div>
+        cards.append(("third", col, "14px 10px 12px", f'''<div style="font-size:14px;font-weight:800;color:{DEEP};">{t["flag"]} {E(t["name"])}</div>
 <div style="margin:8px 0 2px;"><span style="font-size:26px;font-weight:800;color:{col};">{t["mtd"]}</span><span style="font-size:14px;color:{GREY};font-weight:700;"> / {t["target"]}</span></div>
 <div style="font-size:11px;color:{GREY};margin-bottom:6px;">retained in {E(month_label)} · {pct}%</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="background:#EFE3E4;border-radius:6px;height:10px;font-size:0;line-height:0;"><div style="width:{max(2,min(pct,100))}%;background:{col};height:10px;border-radius:6px;"></div></td></tr></table>
 <div style="font-size:12px;line-height:1.6;margin-top:8px;color:#374151;">On report day: <b>{t["day"]}</b> retained<br>Still needed: <b>{max(0,t["target"]-t["mtd"])}</b><br>Pace needed: <b>{t["needed_per_day"]}/day</b> · {t["days_left"]} working day(s) left</div>
-<div style="margin-top:8px;">{tag.replace("white-space:nowrap;", "line-height:1.3;").replace("letter-spacing:.5px;", "")}</div></div>'''
+<div style="margin-top:8px;">{tag.replace("white-space:nowrap;", "line-height:1.3;").replace("letter-spacing:.5px;", "")}</div>'''))
     tot_t = sum(t["target"] for t in T); tot_m = sum(t["mtd"] for t in T)
     tp = round(100*tot_m/tot_t) if tot_t else 0
-    return (f'<div style="font-size:0;text-align:center;">{cards}</div>'
+    return (card_row(cards) +
             f'<p style="margin:4px 0 0;font-size:13px;line-height:1.7;"><b>All offices: {tot_m} / {tot_t}</b> retained ({tp}%). '
             f'Retained = Initial Payment Confirmation "Yes" with Date Confirmation in this month, credited to the branch of the deal’s Counselor Owner.</p>')
 
@@ -839,7 +895,7 @@ def boss_email(d):
         body += EX.boss_deadline_section(d.get("deadline_blocks") or []) + EX.manager_review_section(d.get("manager_review") or [])
     if d.get("targets"):
         body += section(h(f"🏁 Monthly retainment targets – {E(d.get('month_label',''))}") + target_cards(d["targets"], d.get("month_label","")) + (f'<p style="margin:6px 0 0;font-size:12px;color:{GREY};">{d["target_note"]}</p>' if d.get("target_note") else ""))
-    body += section(h("🎯 Which office needs more focus") + '<div style="font-size:0;text-align:center;">' + "".join(office_card(o, len(d["offices"])==3) for o in d["offices"]) + f'</div><p style="margin:4px 0 0;font-size:13px;line-height:1.7;">{d["focus_text"]}</p>')
+    body += section(h("🎯 Which office needs more focus") + card_row([office_card(o, len(d["offices"])==3) for o in d["offices"]]) + f'<p style="margin:4px 0 0;font-size:13px;line-height:1.7;">{d["focus_text"]}</p>')
     body += section(h("🇮🇳 India team scorecard (IST)") + team_table(d["india"]) + f'<p style="margin:6px 0 0;font-size:11px;color:{GREY};">Converted = new deals created that day. Retained = Initial Payment Confirmation "Yes" with Date Confirmation that day (by Counselor Owner). CRM time = first to last CRM action.</p>')
     body += section(h("🇨🇦 Canada team scorecard (PT)") + team_table(d["canada"]))
     body += section(h("💡 Key insights") + numbered(d["insights"]))

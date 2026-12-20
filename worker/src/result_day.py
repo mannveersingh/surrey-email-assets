@@ -204,4 +204,6 @@ def review(act, uid, fr, month, pending_now, overdue_now):
     else:
         verdict = ("<b>Your activity was close to the level of the team, but it did not bring the result.</b> "
                    "Leads were worked on, but not followed up until the payment was confirmed.")
-    return {"me": me, "team": team, "mistakes": mis, "verdict": verdict, "low": low}
+    about = ((("Calls, notes and CRM time" if len(low) == 3 else " and ".join(low).capitalize()) + " were clearly below the rest of the team.") if low else
+             "The activity was close to the level of the team, but the leads were not followed up until the payment was confirmed.")
+    return {"me": me, "team": team, "mistakes": mis, "verdict": verdict, "about": about, "low": low}

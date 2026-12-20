@@ -102,7 +102,7 @@ def branch_termination(t, manager):
     return section(h(f'🛑 Warning 4 – {E(t["name"])}', RED) + alert(
         f'{badge("TERMINATION NOTICE SENT" if t["sent"] else "WAITING FOR APPROVAL", "final")}<br><b>{head}</b><br>Target: {r["done"]} of {r["target"]} retained, {r["short"]} short. '
         f'In this period: {v["me"]["calls_pd"]} calls, {v["me"]["notes_pd"]} notes and {v["me"]["hours_pd"]} CRM hours per present day'
-        + (f' (rest of the team: {v["team"]["calls_pd"]}, {v["team"]["notes_pd"]} and {v["team"]["hours_pd"]})' if v["team"].get("calls_pd") is not None else "") + f'.<br>{v["verdict"]}')
+        + (f' (rest of the team: {v["team"]["calls_pd"]}, {v["team"]["notes_pd"]} and {v["team"]["hours_pd"]})' if v["team"].get("calls_pd") is not None else "") + f'.<br>{v["about"]}')
         + '<div style="height:10px;"></div>'
         + (numbered([f"<b>Meet {E(t['name'])} today, in private.</b> Go through the report, listen to the answer and stay respectful.",
                      "<b>Explain the next steps:</b> the last working day and the handover.",
