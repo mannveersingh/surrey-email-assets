@@ -114,7 +114,7 @@ rules:
 # Warning 4 because of a missed target = termination letter. It is sent to the employee only for the person Mannveer
 # approved privately (GitHub secret TERMINATION_APPROVED); for anybody else it is a draft to Mannveer.
 result_day:
-  "2026-12-21": {office: india, branch: ludhiana, send_at: "11:59", payments_until: "11:00 AM"}
+  "2026-12-21": {office: india, branch: ludhiana, send_at: "12:00", payments_until: "11:30 AM"}
 
 email_theme:               # weekly look of every email (src/themes.py) – changes by itself every Monday
   enabled: true             # false = the classic red look every day

@@ -1,9 +1,9 @@
 """RESULT DAY (Mannveer, 21 Dec 2026) – runbook 12.9.
 
 On a date listed in settings.yaml → result_day, one branch does NOT get its 9:30 AM emails. Instead:
-  9:30 AM   the branch manager gets a short "Result Day Notice": payments + CRM updates until 11:00 AM, result at 11:59 AM
-  11:59 AM  everybody in the branch gets the normal daily email WITH the target result, and the branch manager gets the
-            full report (who got what). The 11:30 AM job does this: it waits, reads fresh data and sends at 11:59.
+  9:30 AM   the branch manager gets a short "Result Day Notice": pending work until payments_until (11:30 AM), result at send_at (12:00 PM)
+  12:00 PM  everybody in the branch gets the normal daily email WITH the target result, and the branch manager gets the
+            full report (who got what). The 11:30 AM job does this: it waits, reads fresh data and sends at send_at.
 The next day everything is back to the normal 9:30 AM emails by itself.
 
 Payments confirmed on the result day itself (up to the moment the data is read) still count for the old target.
@@ -184,7 +184,7 @@ def review(act, uid, fr, month, pending_now, overdue_now):
     if fr["zero_days"]:
         mis.append(f'<b>No client was retained on {fr["zero_days"]} of {fr["work_days"]} working days.</b>')
     if month and month["pending"]:
-        mis.append(f'<b>Leads were not finished.</b> In {month["month"]} you received {month["received"]} leads: {month["clients"]} became clients, '
+        mis.append(f'<b>Many leads are still open.</b> In {month["month"]} you received {month["received"]} leads: {month["clients"]} became clients, '
                    f'{month["cold"]} were marked cold and {month["pending"]} are still pending with you.')
     if pending_now:
         mis.append(f'<b>{pending_now} lead{s(pending_now)} still {"has" if pending_now == 1 else "have"} no call and no note.</b> Every lead must be contacted within 24 hours.')
@@ -208,7 +208,10 @@ def review(act, uid, fr, month, pending_now, overdue_now):
         verdict = f"<b>Your {low[0]} {'was' if low[0].startswith('time') else 'were'} clearly below the rest of the team</b>, and the target was not completed."
     else:
         verdict = ("<b>Your activity was close to the level of the team, but it did not bring the result.</b> "
-                   "Leads were worked on, but not followed up until the payment was confirmed.")
-    about = ((("Calls, notes and CRM time" if len(low) == 3 else " and ".join(low).capitalize()) + " were clearly below the rest of the team.") if low else
-             "The activity was close to the level of the team, but the leads were not followed up until the payment was confirmed.")
+                   "The leads did not turn into enough retained clients.")
+    if low:
+        txt = "Calls, notes and time in CRM" if len(low) == 3 else " and ".join(low)
+        about = txt[0].upper() + txt[1:] + (" was" if low == ["time in CRM"] else " were") + " clearly below the rest of the team."
+    else:
+        about = "The activity was close to the level of the team, but it did not bring enough retained clients."
     return {"me": me, "team": team, "mistakes": mis, "verdict": verdict, "about": about, "low": low}
