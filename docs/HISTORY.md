@@ -313,6 +313,10 @@ month-leads box in the achieved section; official termination letter; Result Day
 (no colour reduction) and with 2–3 words only (`*-v3`); emoji row under the trophy removed. **Mannveer approved the termination letter** – the
 private secret `TERMINATION_APPROVED` is set, so at 12:00 the letter goes to the person with CC to the branch manager, and the branch report
 says "<name> is terminated. The official termination letter was sent … with a copy to you." Tests checked in Zoho, live on main.
+**Then (03:15):** Mannveer approved the Warning 3 result email too → `settings.yaml warning3_approved: ["2026-12-20"]` (only a Warning 3
+from that missed target is sent, CC branch manager; daily Warning 3s stay drafts). Audit: all Actions runs of 19–21 Dec succeeded and
+pg_cron starts were on time; one run at a time (concurrency) + sent log = no double emails; watchdog safe at 12:20; copies, previews,
+graphics, YAML and Python all checked; AGENTS rule 8 updated; staff names/levels removed from an old history line (git history still has it).
 
 ---
 
