@@ -109,6 +109,7 @@ def may_terminate(uid, fr):
 
 def activity(z, cfg, office, users, start, end):
     """{user_id: {days[...], per-day averages}} – what was really saved in Zoho between two dates (working days only)."""
+    t0 = time.time()
     tz = ZoneInfo(cfg["offices"][office]["tz"])
     hol = cfg["offices"][office].get("holidays", [])
     days, d = [], date.fromisoformat(start)
@@ -128,8 +129,7 @@ def activity(z, cfg, office, users, start, end):
     except Exception as e:
         print("Forms activity skipped:", type(e).__name__)
     loc = lambda s: D.P(s).astimezone(tz)
-    out = {}
-    for u in users:
+    def person(u):
         uid = u["id"]
         q = lambda s: z.coql(s.replace("{U}", uid).replace("{W}", f"between '{A}' and '{B}'"))
         calls = [c for c in q("select Call_Start_Time, Call_Duration, Call_Type, Outgoing_Call_Status from Calls where (Owner = '{U}' and Call_Start_Time {W})")
@@ -157,12 +157,17 @@ def activity(z, cfg, office, users, start, end):
                          "first": e[0].strftime("%I:%M %p").lstrip("0") if e else "", "last": e[-1].strftime("%I:%M %p").lstrip("0") if e else ""})
         pres = [r for r in rows if r["present"]]
         n = max(1, len(pres)); s = lambda k: sum(r[k] for r in pres)
-        out[uid] = {"days": rows, "present": len(pres), "work_days": len(days), "leads": s("leads"), "calls": s("calls"), "notes": s("notes"),
+        return {"days": rows, "present": len(pres), "work_days": len(days), "leads": s("leads"), "calls": s("calls"), "notes": s("notes"),
                     "retained": sum(r["retained"] for r in rows), "calls_pd": round(s("calls") / n, 1), "notes_pd": round(s("notes") / n, 1),
                     "hours_pd": round(s("hours") / n, 1), "no_activity": sum(1 for r in pres if not r["hours"]),
                     "missing": sum(1 for r in pres if r["in"] and not r["out"] or r["out"] and not r["in"]),
                     "forms": sum(1 for f in forms if f["email"].split("@")[0] == local) if forms is not None else None}
-    return out
+    from concurrent.futures import ThreadPoolExecutor
+    z.token()                                  # one login before the parallel reads
+    with ThreadPoolExecutor(4) as ex:
+        res = list(ex.map(person, users))
+    print(f"Activity review read in {time.time() - t0:.0f} s")
+    return {u["id"]: r for u, r in zip(users, res)}
 
 
 def review(act, uid, fr, month, pending_now, overdue_now):

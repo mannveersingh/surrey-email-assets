@@ -59,6 +59,7 @@ jobs:
       ZOHO_CLIENT_SECRET: ${{ secrets.ZOHO_CLIENT_SECRET }}
       ZOHO_REFRESH_TOKEN: ${{ secrets.ZOHO_REFRESH_TOKEN }}
       TEST_MODE: ${{ inputs.test == 'true' && '1' || vars.TEST_MODE || '1' }}   # 1 = every email goes only to mannveer@surreyic.com
+      PYTHONUNBUFFERED: "1"
       TERMINATION_APPROVED: ${{ secrets.TERMINATION_APPROVED }}   # private approval by Mannveer (runbook 12.9)
       KIRO_API_KEY: ${{ secrets.KIRO_API_KEY }}   # optional: Kiro writes the personal text (worker/src/writer.py)
     steps:
