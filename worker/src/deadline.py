@@ -144,6 +144,20 @@ def payment_requests(z, cfg, office, since):
     return _REQ[key]
 
 
+def clear_warnings(state, fr):
+    """Mannveer, 21 Dec 2026: a person who ACHIEVES the deadline target loses every warning (level 0), once per deadline.
+    Returns the level that was removed (0 = nothing to remove or already done)."""
+    key = f'{fr["start"]}..{fr["end"]}'
+    done = state.setdefault("deadline_cleared", [])
+    if key in done:
+        return 0
+    old = state.get("level", 0)
+    state.update(level=0, reminded=False, clean_days=0)
+    done.append(key)
+    del done[:-12]
+    return old
+
+
 def apply_warning(cfg, state, fr):
     """Runbook 12.8: a missed deadline target adds ONE warning level (once per deadline, safe to run twice).
     Returns the new level, or None when no warning applies."""

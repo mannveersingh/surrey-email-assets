@@ -150,7 +150,7 @@ def draft_to_mannveer(z, cfg, key, to, cc, subject, html, args, tz, who):
     if not (args and args.force) and already_in_sent(z, tz, key.replace("test:", "", 1).split(":")[0], who):
         print("Already in Sent folder, skip:", logkey(key)); return "skipped"
     banner = (f'<div style="background:#FDE2E3;padding:10px 12px;font:13px Arial;border-bottom:2px solid #C8102E">'
-              f'<b>DRAFT – NOT SENT. Warning level 3 or higher needs Mannveer\'s approval.</b><br>Would go to: {to}'
+              f'<b>DRAFT – NOT SENT. Warning level 3 or higher needs management approval.</b><br>Would go to: {to}'
               + (f' · CC: {cc}' if cc else '') + '</div>')
     html = re.sub(r"(<body[^>]*>)", r"\1" + banner, html, count=1)
     mid = z.send(cfg["test_to"], ("[TEST] " if cfg["test_mode"] else "") + "[DRAFT – NOT SENT] " + subject, minify(html), None)
@@ -270,7 +270,7 @@ def zero_call_line(f):
 
 def run_staff(args, cfg, z):
     """Normal day: everybody. RESULT DAY (runbook 12.9, settings result_day): the other branches as usual; the result
-    branch only gets the manager notice in the morning and all its emails at the result time (11:59 AM)."""
+    branch only gets the manager notice in the morning and all its emails at the result time (settings send_at, 12:00 PM on 21 Dec 2026)."""
     office = args.office
     if not args.day and is_holiday_today(cfg, office):
         print("Holiday / Sunday – nothing sent"); return
@@ -304,7 +304,7 @@ def run_staff(args, cfg, z):
         raise err
 
 def result_notice(args, cfg, z, h):
-    """9:30 AM on the result day: only the branch manager – time until 11:00 AM, result at 11:59 AM, who stands where."""
+    """9:30 AM on the result day: only the branch manager – pending work until payments_until, result at send_at, who stands where."""
     office = h.get("office", "india"); br = h["branch"]
     day = D.report_day(cfg, office)
     users = [u for u in D.staff(z, cfg, office) if u["branch"] == br]
@@ -376,6 +376,8 @@ def staff_pass(args, cfg, z, only_branch=None, skip_branch=None, result=None):
             status, lab, note = deadline_warning(cfg, uid, day, new_state, status, lab, note, fr, (strike.get(uid) or {}).get("level", 0))
         elif fr and not present and fr["cat"] != "achieved":
             carry_absent[uid] = fr
+        elif fr and not present:
+            DL.clear_warnings(new_state, fr)        # achieved but absent today: warnings removed all the same
         pend = [l for l in f["leads"] if l["first_touch"] is None]
         late = [l for l in f["leads"] if l["first_touch"] and a <= l["first_touch"] <= b and (l["first_touch"] - l["created"]).total_seconds() > 86400]
         results[uid] = dict(user=u, f=f, misses=misses, state=new_state, status=status, label=lab, note=note,
@@ -422,7 +424,7 @@ def staff_pass(args, cfg, z, only_branch=None, skip_branch=None, result=None):
             if what == "sent":
                 r["state"]["terminated"] = terms[uid]["result"]["end"] if terms[uid]["sent"] else None
                 strike[uid] = r["state"]; changed = True
-                hist.append({"day": day, "user": u["full_name"], "result": "FINAL WARNING – termination " + ("notice sent" if terms[uid]["sent"] else "draft"), "misses": []})
+                hist.append({"day": day, "user": u["full_name"], "result": "TERMINATED – WARNING 4 (letter " + ("sent" if terms[uid]["sent"] else "waiting for management approval") + ")", "misses": []})
             continue
         t = texts[uid]
         lvl = r["state"]["level"]
@@ -526,7 +528,7 @@ def add_month(z, cfg, office, users, DR):
 SNAP = "deadline_results.json"
 
 def result_snapshot(args, cfg, DR):
-    """The result announced at 11:59 is final: save it once, and use the saved one in every later run of the day
+    """The result announced at the result time is final: save it once, and use the saved one in every later run of the day
     (safety re-check, boss report), so nobody's result changes after it was sent. Tests and dry runs never save."""
     snap = S.load(SNAP, {})
     for v in DR.values():
@@ -584,7 +586,7 @@ def plan_terminations(z, cfg, office, users, results, DR, months, result):
 
 def send_termination(args, cfg, z, office, day, u, t, tz):
     br = cfg["branch_managers"][u["branch"]]["first"]
-    html = RE.termination_email({"full_name": u["full_name"], "first_name": u["first_name"], "manager": br,
+    html = RE.termination_email({"full_name": u["full_name"], "first_name": u["first_name"], "manager": br, "branch": u["branch"].replace("_", " ").title(),
                                  "date_label": label(datetime.now(ZoneInfo(tz)).date().isoformat()), "result": t["result"], "month": t["month"], "review": t["review"]})
     print(f"Email size {len(minify(html)) // 1024} KB")
     cc = cfg["ludhiana_staff_cc"] if u["branch"] == "ludhiana" else None
@@ -616,6 +618,12 @@ def deadline_warning(cfg, uid, day, state, status, lab, note, fr, old_level=None
     """A missed deadline target adds one warning level (Mannveer, 11 Dec 2026). Not for grace / paused people.
     ONE WARNING PER DAY (Mannveer, 11 Dec 2026): if the daily rules already raised the level today (old_level =
     level saved before this run), the missed target is recorded but does not add a second level."""
+    if fr["cat"] == "achieved" and status != "new":
+        old = DL.clear_warnings(state, fr)          # Mannveer, 21 Dec 2026: target achieved = all warnings removed
+        if old:
+            fr["cleared"] = old
+            return "ok", "", ""
+        return status, lab, note
     if fr["cat"] != "missed" or status in ("absent", "new") or R.paused(cfg, uid, day):
         return status, lab, note
     key = f'{fr["start"]}..{fr["end"]}'
@@ -631,7 +639,7 @@ def deadline_warning(cfg, uid, day, state, status, lab, note, fr, old_level=None
 def warn_label(w):
     """Level 3+ is only a draft for Mannveer (runbook 0.5) – never call it 'issued' to managers."""
     if w and w not in ("WARNING 1", "WARNING 2", "TERMINATION NOTICE SENT"):
-        return f"{w} – waiting for Mannveer's approval"
+        return f"{w} – waiting for management approval"
     return w
 
 def send_carried_results(args, cfg, z, office, users, strike, extra=None):
@@ -703,7 +711,7 @@ def branch_final(cfg, rs, DR, manager, pend_by_uid=None):
             ask.append(f'{len(fr["requests"])} payment request(s) waiting for accounts')
         rows.append({"name": r["user"]["full_name"], **{k: fr[k] for k in ("target", "done", "short", "cat", "leads", "calls", "calls_per_day",
                      "conv", "team_conv", "zero_days", "work_days")}, "requests": len(fr["requests"]),
-                     "warning": warn_label(fr.get("warning")), "month": fr.get("month"),
+                     "warning": warn_label(fr.get("warning")), "month": fr.get("month"), "cleared": fr.get("cleared", 0),
                      "ask": "; ".join(ask[:3])})
         reqs += [dict(x, who=r["user"]["full_name"]) for x in fr["requests"]]
     if not rows:
@@ -809,7 +817,7 @@ def run_branch(args, cfg, z, office, day, results, att, attd=None, cg=None, DR=N
             for x in df["rows"]:
                 t = next((t for t in d["terminations"] if t["name"] == x["name"]), None)
                 if t:
-                    x["warning"] = "TERMINATION NOTICE SENT" if t["sent"] else "FINAL WARNING – waiting for Mannveer's approval"
+                    x["warning"] = "TERMINATED – WARNING 4"
         d["zero_retained"] = [{"name": r["user"]["full_name"], "leads_assigned": len(r["f"]["leads_in"]), "leads_created": len(r["f"]["leads_new"]),
                                "calls": len(r["f"]["made"]), "mtd": sum(1 for x in mine if x["Counselor_Owner"]["id"] == r["user"]["id"])}
                               for r in rs if r["present"] and not r["f"]["retained"]

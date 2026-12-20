@@ -212,7 +212,7 @@ def _kpi_row(allset):
     wide = min(4, max(_label_lines(l, px=width / 100 * 560 - 10) for _, l, _ in allset))   # desktop WITH <style> (box area 560–596 px)
     k = f" {cls}" if cls else ""
     cells = "".join(f"""<div class="kpi{k}" style="display:inline-block;box-sizing:border-box;vertical-align:top;width:{width}%;min-width:{minw}px;margin:0 0.8% 10px;background:#fff;border:1px solid {LINE};border-top:4px solid {c};border-radius:10px;padding:14px 6px 12px;text-align:center;{FONT}"><div class="n" style="font-size:{size}px;font-weight:800;color:{c};line-height:1.1;">{E(n)}</div><div class="kl m{small} d{wide}" style="font-size:11px;color:{GREY};margin-top:6px;line-height:1.3;min-height:{lines * 1.3:.1f}em;">{E(l)}</div></div>""" for n,l,c in allset)
-    return f'<div style="display:flex;flex-wrap:wrap;justify-content:center;">{cells}</div>'
+    return f'<div style="text-align:center;font-size:0;">{cells}</div>'   # no flex: Zoho Mail drops flex-wrap (21 Dec 2026)
 
 def h(text, color=DEEP):
     return f'<div style="font-size:15px;font-weight:800;color:{color};margin:0 0 12px;padding:2px 0 2px 10px;border-left:4px solid {RED};">{text}</div>'
@@ -539,7 +539,7 @@ def deadline_result_block(r, first="", manager="your branch manager", warning=No
                        f'<span style="font-size:18px;color:{GREY};font-weight:700;"> / {tg} retained</span></div>')
     if cat == "achieved":
         extra = f' · <b style="color:{GREEN};">{dn - tg} above target</b>' if dn > tg else ""
-        inner = (graphic("target-achieved", "🏆 Congratulations – target achieved!")
+        inner = (graphic("target-achieved-v2", "🏆 Congratulations – target achieved!")
                  + f'<div style="font-size:20px;letter-spacing:6px;">🎉 ✨ 🎊 ✨ 🎉</div>' + _ribbon("TARGET ACHIEVED", GREEN)
                  + f'<div class="h1" style="font-size:26px;font-weight:800;color:{DEEP};margin-top:4px;">Congratulations, {E(first)}!</div>'
                  + big(GREEN) + f'<div style="font-size:12px;color:{GREY};">{period}{extra}</div>'
@@ -548,8 +548,9 @@ def deadline_result_block(r, first="", manager="your branch manager", warning=No
                  + f'<p style="margin:10px 0 0;font-size:14px;line-height:1.7;color:#374151;">You reached your retainment target for <b>{E(r["deadline_label"])}</b> – '
                    f'thank you for this result. You have shown the whole branch that it can be done. Keep the same daily habits '
                    f'(new leads called the same day, payment follow-ups every day) and achieve the next target in the same way.</p>'
-                 + f'<div style="text-align:left;">{month_leads(r.get("month"))}</div>'
-                 + f'<p style="margin:8px 0 0;font-size:13px;color:#374151;">If anything is blocking a client, tell {E(manager)} (branch manager) the same day.</p>')
+                 + (f'<div style="height:12px;"></div>' + alert(f'{badge("ALL WARNINGS REMOVED", "ok")}<br><b>Because you completed your target, all your '
+                         f'warnings have been removed.</b> Your warning level is now <b>0 of 4</b>. Well done.', "green") if r.get("cleared") else "")
+                 + f'<p style="margin:10px 0 0;font-size:13px;color:#374151;">If anything is blocking a client, tell {E(manager)} (branch manager) the same day.</p>')
         return (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:14px;border:2px solid #E9C46A;border-radius:14px;'
                 f'background-color:#FFF9E6;background-image:linear-gradient(160deg,#FFF6D8 0%,#FFFFFF 55%,#EAF8EF 100%);">'
                 f'<tr><td align="center" class="al" style="padding:18px 18px 16px;{FONT}">{inner}'
@@ -607,7 +608,7 @@ def deadline_result_block(r, first="", manager="your branch manager", warning=No
              f'<p style="margin:6px 0 0;font-size:13px;color:{RED};font-weight:700;">As informed before the deadline, you receive a warning for not completing this target.</p>'
              if warning else f'<p style="margin:10px 0 0;font-size:13px;color:{RED};font-weight:700;">This has been reported to management.</p>')
     head = lambda t: f'<div style="font-size:15px;font-weight:800;color:{DEEP};margin:12px 0 6px;">{t}</div>'
-    inner = (graphic("target-missed", "⚠️ Target not achieved – now complete the next one") + _ribbon("TARGET NOT ACHIEVED", RED)
+    inner = (graphic("target-missed-v2", "Target not achieved – please share the reason today") + _ribbon("TARGET NOT ACHIEVED", RED)
              + f'<div class="h1" style="font-size:19px;font-weight:800;color:{DEEP};margin-top:4px;">{E(first)}, your target for {E(r["deadline_label"])} was not achieved.</div>'
              + big(RED) + f'<div style="font-size:12px;color:{GREY};">{period} · <b style="color:{RED};">{sh} short</b> · {pct}%</div>'
              + _bar(dn, len(reqs), tg, RED) + wline

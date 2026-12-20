@@ -244,7 +244,8 @@ def deadline_final_section(df, manager="Ratika"):
     for i, r in enumerate(rows):
         bg = "#F1FAF4" if r["cat"] == "achieved" else ("#FFF8EC" if r["cat"] == "pending" else "#FDF2F2")
         tr += (f'<tr style="background:{bg};"><td style="padding:8px;border-bottom:1px solid {LINE};font-weight:600;">{E(r["name"])}'
-               + (f'<div style="font-size:10px;color:{RED};font-weight:700;">{E(r["warning"])}{"" if "approval" in r["warning"] or "SENT" in r["warning"] else " issued"}</div>' if r.get("warning") else "") + '</td>'
+               + (f'<div style="font-size:10px;color:{RED};font-weight:700;">{E(r["warning"])}{"" if "approval" in r["warning"] or "SENT" in r["warning"] or "TERMINATED" in r["warning"] else " issued"}</div>' if r.get("warning") else "")
+               + (f'<div style="font-size:10px;color:{GREEN};font-weight:700;">ALL WARNINGS REMOVED</div>' if r.get("cleared") else "") + '</td>'
                f'<td align="center" style="padding:8px 2px;border-bottom:1px solid {LINE};">{r["target"]}</td>'
                f'<td align="center" style="padding:8px 2px;border-bottom:1px solid {LINE};font-weight:800;color:{GREEN if r["cat"] == "achieved" else DEEP};">{r["done"]}</td>'
                f'<td align="center" style="padding:8px 2px;border-bottom:1px solid {LINE};color:{AMBER};font-weight:700;">{r["requests"] or "–"}</td>'

@@ -69,7 +69,7 @@ DAYS = [{"d": a, "n": b} for a, b in [("Fri", "11 Dec"), ("Sat", "12 Dec"), ("Mo
                                        ("Thu", "17 Dec"), ("Fri", "18 Dec"), ("Sat", "19 Dec")]]
 NEWT = {"target": 17, "done": 0, "need": 17, "days_left": 8, "per_day": 3, "deadline_label": "20 December 2026",
         "start_label": "11 December 2026", "final": False, "new": True, "days": DAYS}
-FR = lambda **k: dict({"target": 17, "done": 18, "short": 0, "cat": "achieved", "requests": [], "start_label": "1 December 2026",
+FR = lambda **k: dict({"target": 17, "done": 18, "short": 0, "cat": "achieved", "cleared": 2, "requests": [], "start_label": "1 December 2026",
                        "deadline_label": "10 December 2026", "leads": 64, "calls": 212, "work_days": 9, "zero_days": 2, "conv": 28,
                        "calls_per_day": 23.6, "team_conv": 26, "team_calls_per_day": 22.1}, **k)
 REQ = [{"name": "Sample Client E", "id": "51", "status": "Not checked yet", "reason": ""},
@@ -242,7 +242,7 @@ import copy
 import result_day as RD, result_engine as RE
 TH.CURRENT = TH.pick(date.today(), focus="Same-day first calls")
 open(os.path.join(OUT, "result_day_notice.html"), "w").write(RE.notice_email({
-    "manager": "Ratika", "branch": "Ludhiana", "date_label": "Friday, 11 Dec 2026", "until": "11:00 AM", "at": "11:59 AM", "deadline_label": "10 December 2026",
+    "manager": "Ratika", "branch": "Ludhiana", "date_label": "Friday, 11 Dec 2026", "until": "11:30 AM", "at": "12:00 PM", "deadline_label": "10 December 2026",
     "rows": [{"name": r["name"], "target": r["target"], "done": r["done"], "waiting": r["requests"]} for r in final["rows"]], "requests": final["requests"]}))
 def _act(c, n, h, ret, out=True):
     days = [{"day": a, "date": b, "in": "9:41 AM", "out": "6:04 PM" if out or i % 3 else "", "present": i != 4, "status": "Absent" if i == 4 else "Present", "leads": 6 + i % 3,
