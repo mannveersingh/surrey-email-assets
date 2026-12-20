@@ -19,7 +19,7 @@ For EACH person in the JSON below return:
   (e.g. "by 3 PM today").
 DEADLINE TARGET: if "deadline" has "final": true, its "result" decides the tone of that part: "achieved" =
   congratulate warmly; "pending" = nearly there, ask them to get accounts and the branch manager to confirm the
-  waiting payments; "not_achieved" = firm, no praise for the target, ask for the justification. If "next_target"
+  waiting payments; "not_achieved" = firm and clear but respectful and motivating: say the target was not reached, ask why and what the problem is, and say the next target can be reached with daily follow-up. Never use pressure words like "no more room", "without exception", "last chance" or "exactly what is driving this", and never blame a single day for the result. If "next_target"
   has "new": true, announce the new target and encourage them – it can be reached.
 HARD RULES: use ONLY numbers that appear in that person's facts (never calculate new numbers or percentages,
 never invent a call target). Never contradict "status". Never promise or threaten salary, bonus, leave or

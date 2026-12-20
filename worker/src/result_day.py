@@ -196,7 +196,7 @@ def review(act, uid, fr, month, pending_now, overdue_now):
             low.append(what)
             mis.append(f'<b>{"Less" if k == "hours_pd" else "Fewer"} {what} than the team.</b> You: {me[k]} {unit}. Rest of the team: {team[k]}.')
     if fr.get("conv") is not None and fr.get("team_conv") is not None and fr["conv"] < fr["team_conv"]:
-        mis.append(f'<b>Leads were not followed up until payment.</b> {fr["conv"]}% of your leads became retained clients; for colleagues who achieved the target it was {fr["team_conv"]}%.')
+        mis.append(f'<b>Fewer leads became retained clients.</b> {fr["conv"]}% of your leads became retained clients; for colleagues who achieved the target it was {fr["team_conv"]}%.')
     if me["no_activity"]:
         mis.append(f'<b>No work was saved in CRM on {me["no_activity"]} day{s(me["no_activity"])}</b> when you were present.')
     if me["missing"]:
