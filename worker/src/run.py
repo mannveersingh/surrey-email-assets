@@ -489,7 +489,7 @@ def staff_pass(args, cfg, z, only_branch=None, skip_branch=None, result=None):
             d["pending_cap"] = pc; d["overdue_items"] = d["overdue_items"][:oc]
             html = EE.staff_email(d)
         if len(minify(html)) > 56000 and d.get("trend"):
-            d.pop("trend"); html = EE.staff_email(d); print("Large email – 6-day chart left out:", uid)
+            d.pop("trend"); html = EE.staff_email(d); print("Large email – 6-day chart left out")
         print(f"Email size {len(minify(html)) // 1024} KB")
         prefix = f'⚠️ {r["label"]} – ' if r["status"].startswith("w") else ""
         if fr and fr["cat"] == "achieved" and not prefix:
