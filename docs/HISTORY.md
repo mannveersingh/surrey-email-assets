@@ -305,6 +305,10 @@ draft to Mannveer unless he approves the person privately (secret `TERMINATION_A
 dashboard. Wording fixed after reading the tests: the AI opening for a missed target is now firm but motivating (no "no more room" /
 "without exception", no blaming one day); the termination letter states facts only. Live on `main` before 9:30 AM. Termination letter and
 Warning 3 emails stay drafts to Mannveer unless he approves them.
+**Then (02:30) Mannveer asked:** achieved = cancel all warnings and say so; never "Mannveer's approval" → "management approval"; branch report
+says the Warning 4 person is terminated; KPI boxes not responsive in Zoho (fixed: no flex, Zoho drops flex-wrap); no "next target starts now"; no
+month-leads box in the achieved section; official termination letter; Result Day Notice more professional – result **12:00 PM**, pending work before
+**11:30 AM**, "please email me". All done, new graphics (`result-day-noon`, `*-v2`), tests sent to Mannveer and checked in Zoho, live on main.
 
 ---
 
