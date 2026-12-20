@@ -291,6 +291,17 @@ Then Mannveer (staff phone screenshot 4+1+4+1): "why single boxes on their own l
 templates". Done: both KPI lists flow as one set and rows split evenly (5 → 3+2 phones, 10 → 4+4+2 phones, 5+5 desktop); 0 lone
 boxes at 360/390/430/600/768/1200 px with and without <style> (AGENTS §10).
 
+## Session 21 Dec 2026 (01:00) – result day at 11:59 AM, Ludhiana
+**Asked (Mannveer):** no 9:30 AM email to Ludhiana counselors on 21 Dec; result emails at **11:59 AM**. Not achieved: strict but not demotivating –
+leads received / cold / still pending this month, "why is the target not complete, what is the problem", reply to the email, +1 warning. Achieved: big
+congratulations with a big graphic + the new target. Warning 4 = termination letter with a full report of the last 10 days (CRM, Forms, calls) and
+"meet the branch manager immediately". Ratika gets 2 emails: 9:30 AM (team has until 11 AM to complete payments and the CRM) and 11:59 AM (who got
+what, who to talk with). Normal 9:30 AM emails again the next day. More graphics. Test emails to him first.
+**Done:** runbook 12.9 – `result_day.py`, `result_engine.py`, `settings.yaml result_day`, `graphics/`, workflow inputs `test` + `phase`, watchdog slot
+`india-result`. The 11:30 AM job waits and sends at 11:59 (no Supabase change needed). Payments confirmed on the result morning count. Termination letter:
+draft to Mannveer unless he approves the person privately (secret `TERMINATION_APPROVED`). Public logs no longer show staff ids. The "equal boxes" fix of
+16 Dec had never reached GitHub (unfinished merge on the Mac) – merged now.
+
 ---
 
 ## Open items / reminders
@@ -300,7 +311,7 @@ boxes at 360/390/430/600/768/1200 px with and without <style> (AGENTS §10).
 | Before Mon 21 Dec 2026 | Filing target period 11–20 Dec ends – set the next period in dashboard tab **Filing targets** (else only the ₹66,000 daily fallback, no period card). (`filing.live` is already true since 14 Dec.) |
 | Any time | Claude.ai email tasks are PAUSED (11 Dec) and GitHub is the main sender. The 14 Dec switch-back was switched off. If Mannveer turns the Claude tasks on again, run PART B of `supabase/claude_off_mode.sql` first. |
 | Only if Claude tasks are switched back on | Mannveer uploads the new runbook **and both engine files** (`surrey-daily-email-runbook.md`, `surrey-email-engine.py`, `surrey-email-engine-extra.py` in the repo root = copies of docs/RUNBOOK.md and worker/src/email_engine*.py) to the Claude.ai project, so Claude runs follow 12.8 for the 20 Dec result. |
-| Mon 21 Dec 2026 | First automatic result day for the 20 Dec target (Sunday deadline → Monday email). |
+| Every deadline | If the result should go out at 11:59 AM again, add the date in `settings.yaml` → `result_day` (runbook 12.9). |
 | When a 🛠️ Self-heal email arrives | Read it: ✅ fixed / 🔁 re-run = nothing to do; ⚠️ or 🔑 = needs a look. |
 | Every Monday | Check the first run of the week printed `Theme: week … saved` (Kiro motto). |
 | Every session (if Claude runs again) | Check Claude.ai runs still write `last_judged` / levels to `worker_state.strike_log.json`. |
