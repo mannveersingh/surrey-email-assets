@@ -18,7 +18,9 @@ add a section to it at the end of every session.
 5. **No secrets in this repo** – it is public. Keys live in GitHub Secrets and the private Supabase table `app_secrets`.
 6. **No private staff data in this repo** (warning levels, birthdays, sent emails). They live in Supabase `worker_state`.
 7. Before writing anything anywhere, tell Mannveer what will be written and what it changes, in simple words.
-8. Warning level 3+ is never sent automatically. Termination letters are drafts only.
+8. Warning level 3+ is never sent automatically. Termination letters are drafts only. Only exceptions, each approved by Mannveer himself:
+   a Warning 3 from a missed target whose end date is in `settings.yaml warning3_approved`, and a termination letter for the exact
+   `<user id>:<deadline>` in the private GitHub secret `TERMINATION_APPROVED` (runbook 12.9).
 9. Every number in an email must come from a live query in that run.
 
 ---
@@ -322,6 +324,12 @@ The Claude.ai project must hold the same text as this repo: `docs/RUNBOOK.md` �
 `worker/src/email_engine_extra.py` → `claude/surrey-email-engine-extra.py`. After changing one side, copy it to the other.
 
 ## 10. Change log
+- 2026-12-21 – **Result day at 12:00 PM** (runbook 12.9, `result_day.py`, `result_engine.py`, `settings.yaml result_day`): no 9:30 AM
+  staff email for the result branch; branch manager gets a professional Result Day Notice at 9:30 (pending work before 11:30 AM); at
+  12:00 the 11:30 run sends every result + the branch report. Achieved = **all warnings removed** (`deadline_cleared`). Warning 4 =
+  official termination letter (Annexure = report of the period); branch report says "<name> is terminated". Emails say "management
+  approval", never Mannveer's name. KPI boxes: no flex (Zoho drops flex-wrap). Graphics `*-v3`: light, sharp, 2–3 words. Writer
+  sign-off never doubles "– Mannveer". Warning 3 from the 20 Dec target and the Warning 4 letter approved by Mannveer.
 - 2026-12-16 – Mannveer: **no uneven boxes, no box alone on a line**. `kpis()` (email_engine.py): all boxes of one email have the
   same height (one number size; label area reserves the longest label's lines – `_label_lines()`, em-based, + `.m1–.m4` phone /
   `.d1–.d4` desktop classes; flex stretches each row). `rows2` now flows WITH the first list (staff 5+5 = 4+4+2 on phones, was
