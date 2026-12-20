@@ -115,6 +115,9 @@ rules:
 # approved privately (GitHub secret TERMINATION_APPROVED); for anybody else it is a draft to Mannveer.
 result_day:
   "2026-12-21": {office: india, branch: ludhiana, send_at: "12:00", payments_until: "11:30 AM"}
+# Mannveer approved (21 Dec 2026): a WARNING 3 caused by a missed target that ended on one of these dates is SENT to the
+# person (CC branch manager), not drafted. Other Warning 3 emails stay drafts (runbook rule 0.5). Add a date only when he approves.
+warning3_approved: ["2026-12-20"]
 
 email_theme:               # weekly look of every email (src/themes.py) – changes by itself every Monday
   enabled: true             # false = the classic red look every day
