@@ -539,8 +539,8 @@ def deadline_result_block(r, first="", manager="your branch manager", warning=No
                        f'<span style="font-size:18px;color:{GREY};font-weight:700;"> / {tg} retained</span></div>')
     if cat == "achieved":
         extra = f' · <b style="color:{GREEN};">{dn - tg} above target</b>' if dn > tg else ""
-        inner = (graphic("target-achieved-v2", "🏆 Congratulations – target achieved!")
-                 + f'<div style="font-size:20px;letter-spacing:6px;">🎉 ✨ 🎊 ✨ 🎉</div>' + _ribbon("TARGET ACHIEVED", GREEN)
+        inner = (graphic("target-achieved-v3", "Congratulations – target achieved")
+                 + _ribbon("TARGET ACHIEVED", GREEN)
                  + f'<div class="h1" style="font-size:26px;font-weight:800;color:{DEEP};margin-top:4px;">Congratulations, {E(first)}!</div>'
                  + big(GREEN) + f'<div style="font-size:12px;color:{GREY};">{period}{extra}</div>'
                  + f'<div style="font-size:22px;color:{GOLD2};letter-spacing:4px;margin-top:4px;">★★★★★</div>'
@@ -608,7 +608,7 @@ def deadline_result_block(r, first="", manager="your branch manager", warning=No
              f'<p style="margin:6px 0 0;font-size:13px;color:{RED};font-weight:700;">As informed before the deadline, you receive a warning for not completing this target.</p>'
              if warning else f'<p style="margin:10px 0 0;font-size:13px;color:{RED};font-weight:700;">This has been reported to management.</p>')
     head = lambda t: f'<div style="font-size:15px;font-weight:800;color:{DEEP};margin:12px 0 6px;">{t}</div>'
-    inner = (graphic("target-missed-v2", "Target not achieved – please share the reason today") + _ribbon("TARGET NOT ACHIEVED", RED)
+    inner = (graphic("target-missed-v3", "Retainment target not achieved") + _ribbon("TARGET NOT ACHIEVED", RED)
              + f'<div class="h1" style="font-size:19px;font-weight:800;color:{DEEP};margin-top:4px;">{E(first)}, your target for {E(r["deadline_label"])} was not achieved.</div>'
              + big(RED) + f'<div style="font-size:12px;color:{GREY};">{period} · <b style="color:{RED};">{sh} short</b> · {pct}%</div>'
              + _bar(dn, len(reqs), tg, RED) + wline

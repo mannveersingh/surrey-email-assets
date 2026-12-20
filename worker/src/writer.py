@@ -157,7 +157,7 @@ def write(cfg, facts_list):
                     o[k] = items
             s_ = t.get("signoff") or ""
             if _ok(s_, allowed) and len(s_) < 200:
-                o["signoff"] = s_.strip() if s_.strip().endswith("Mannveer") else s_.strip() + " – Mannveer"
+                o["signoff"] = re.sub(r"[\s.,;:!–—-]*(?:[–—-]\s*)?Mannveer(?:\s+Singh)?[\s.!]*$", "", s_.strip()).rstrip(" –—-") + " – Mannveer"   # never "– Mannveer. – Mannveer"
             out[uid] = o; good += 1
         print(f"Writer: Kiro ({used}) wrote text for {good} of {len(facts_list)} people; the rest use fixed text" if used
               else "Writer: Kiro gave no answer, using fixed text")

@@ -391,7 +391,7 @@ Used on the dates in `settings.yaml` → `result_day` (first: Mon 21 Dec 2026, L
   draft to Mannveer (rule 0.4). After a sent notice the person gets no more daily emails or reminders (`terminated` in strike_log).
 - Warning 3 stays a draft to Mannveer (rule 0.5).
 - Test: Actions → Backup emails → Run workflow: mode `staff`, office `india`, dry `false`, **test `true`**, phase `morning` or `final`.
-- Graphics: `graphics/*.png` (21 Dec: `result-day-noon`, `target-achieved-v2`, `target-missed-v2` – new names so mail apps do not show a cached old picture).
+- Graphics: `graphics/*.png` (21 Dec: `result-day-v3`, `target-achieved-v3`, `target-missed-v3` (light, little text) – new names so mail apps do not show a cached old picture).
 
 ### 12.7 Targets from the dashboard (from 10 Dec 2026 – Mannveer sets them at s-dashboard-ecru.vercel.app/targets)
 At the start of every 9:30 AM, 3 PM and boss run, read the targets with Supabase `execute_sql` (project surrey-dashboard):
