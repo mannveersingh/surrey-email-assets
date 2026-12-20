@@ -14,7 +14,7 @@ name: Backup emails (runs only if Claude did not send)
 #
 # Every time below is UTC. IST = UTC+5:30. PT (BC) = UTC-7 all year.
 # Run name = the job, so the self-heal watchdog (worker/tools/heal.py) can see which slot ran.
-run-name: "${{ github.event_name == 'schedule' && format('schedule {0}', github.event.schedule) || (inputs.job != '' && inputs.job) || format('manual {0} {1} day={2} dry={3}', inputs.mode, inputs.office, inputs.day, inputs.dry) }}"
+run-name: "${{ github.event_name == 'schedule' && format('schedule {0}', github.event.schedule) || (inputs.job != '' && inputs.job) || format('manual {0} {1} day={2} dry={3} test={4}', inputs.mode, inputs.office, inputs.day, inputs.dry, inputs.test) }}"
 
 on:
   schedule:
@@ -34,6 +34,8 @@ on:
       office: {description: "manual run: india | canada", required: false, default: india}
       day:    {description: "manual run: report day YYYY-MM-DD (optional)", required: false, default: ""}
       dry:    {description: "manual run: true = build only, send nothing", required: false, default: "true"}
+      test:   {description: "manual run: true = TEST, every email goes ONLY to Mannveer with [TEST]", required: false, default: "false"}
+      phase:  {description: "manual TEST / dry run on a result day: morning | final", required: false, default: ""}
       force:  {description: "manual run: true = send again even if already sent that day (filing tests)", required: false, default: "false"}
 
 permissions:
@@ -46,7 +48,7 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 80      # on a result day the 11:30 AM run waits until 11:59 AM (runbook 12.9)
     defaults: {run: {working-directory: worker}}
     env:
       # Only ONE secret is required: SUPABASE_SERVICE_ROLE_KEY.
@@ -56,7 +58,8 @@ jobs:
       ZOHO_CLIENT_ID: ${{ secrets.ZOHO_CLIENT_ID }}
       ZOHO_CLIENT_SECRET: ${{ secrets.ZOHO_CLIENT_SECRET }}
       ZOHO_REFRESH_TOKEN: ${{ secrets.ZOHO_REFRESH_TOKEN }}
-      TEST_MODE: ${{ vars.TEST_MODE || '1' }}   # 1 = every email goes only to mannveer@surreyic.com
+      TEST_MODE: ${{ inputs.test == 'true' && '1' || vars.TEST_MODE || '1' }}   # 1 = every email goes only to mannveer@surreyic.com
+      TERMINATION_APPROVED: ${{ secrets.TERMINATION_APPROVED }}   # private approval by Mannveer (runbook 12.9)
       KIRO_API_KEY: ${{ secrets.KIRO_API_KEY }}   # optional: Kiro writes the personal text (worker/src/writer.py)
     steps:
       - uses: actions/checkout@v4
@@ -79,6 +82,7 @@ jobs:
           OFFICE: ${{ inputs.office }}
           DAY: ${{ inputs.day }}
           DRY: ${{ inputs.dry }}
+          PHASE: ${{ inputs.phase }}
         run: |
           case "$SCHEDULE" in
             "15 2 * * 1-6")                    JOB=preview ;;
@@ -92,6 +96,7 @@ jobs:
           case "$JOB" in
             preview)      C="preview --window 7-9" ;;
             india-staff)  C="staff --office india --window 9-13" ;;
+            india-result) C="staff --office india --result-only --window 11-14" ;;   # result day only (watchdog)
             india-3pm)    C="reminder --office india --window 15-18" ;;
             canada-staff) C="staff --office canada --window 9-13" ;;
             canada-3pm)   C="reminder --office canada --window 15-18" ;;
@@ -104,6 +109,7 @@ jobs:
             "")           C="$MODE --office $OFFICE"
                           [ -n "$DAY" ] && C="$C --day $DAY"
                           [ "$DRY" = "true" ] && C="$C --dry"
+                          case "$PHASE" in morning|final) C="$C --phase $PHASE" ;; esac
                           [ "$FORCE" = "true" ] && C="$C --force" ;;
             *)            echo "::error::Unknown job '$JOB'"; exit 1 ;;
           esac

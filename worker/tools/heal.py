@@ -39,6 +39,7 @@ WF_BACKUP, WF_COPY = "backup-emails.yml", "copy-to-mannveer.yml"
 SLOTS = {
     "preview":      ("india",  "07:00", (7, 9),   "mon-sat"),
     "india-staff":  ("india",  "09:30", (9, 13),  "mon-sat"),
+    "india-result": ("india",  "11:30", (11, 14), "mon-sat"),   # only on a result day (settings result_day, runbook 12.9)
     "india-3pm":    ("india",  "15:00", (15, 18), "mon-sat"),
     "canada-staff": ("canada", "09:30", (9, 13),  "mon-sat"),
     "canada-3pm":   ("canada", "15:00", (15, 18), "mon-sat"),
@@ -68,7 +69,7 @@ NEEDS_HUMAN = re.compile(r"invalid_client|invalid_code|refresh token|INVALID_TOK
 # ---------- safety rules for AI edits ----------
 ALLOWED = re.compile(r"^worker/src/(?!state\.py$)[A-Za-z0-9_]+\.py$")
 PROTECTED = ["test_mode", "TEST_MODE", "test_to", "draft_to_mannveer", "already_sent", "mark_sent", "already_in_sent",
-             "sent_since", "args.dry", "args.copy", "args.force", "getattr(args", "--window", "window", "boss_to",
+             "sent_since", "args.dry", "args.copy", "args.force", "getattr(args", "--window", "window", "terminat", "result_day", "boss_to",
              ".send(", "level", "warning_pause", "grace", "relief", "S.save(", "S.load(", "requests.post",
              "requests.put", "requests.patch", "requests.delete", "_sb(", "app_secrets", "strike", "deadline_warned",
              "apply_warning", "cfg[\"cc", "ludhiana_staff_cc", "branch_report_cc", "to=", "cc="]
@@ -149,12 +150,15 @@ def job_of(run):
         job = SCHEDULE_JOB.get(m.group(1).strip()) if m else (t if t in SLOTS else None)
         if job:
             dry = {"preview": "preview --dry", "india-staff": "staff --office india --dry",
+                   "india-result": "staff --office india --dry --phase final",
                    "india-3pm": "reminder --office india --dry", "canada-staff": "staff --office canada --dry",
                    "canada-3pm": "reminder --office canada --dry", "boss": "boss --dry",
                    "filing": "filing --office india --dry", "filing-4pm": "filing4pm --office india --dry",
                    "filing-evening": "filingevening --office india --dry", "marketing": "marketing --office india --dry"}[job]
             return wf, {"job": job}, dry, job
         m = re.match(r"manual (\w+) (\w+) day=(\S*) dry=(\w+)", t)
+        if m and "test=true" in t:
+            return wf, None, None, "manual-test"        # never start a TEST run again as a real one
         if m:
             mode, office, day, dry = m.groups()
             cmd = f"{mode} --office {office}" + (f" --day {day}" if day else "") + " --dry"
@@ -399,6 +403,8 @@ def cmd_watchdog(a):
         tz = ZoneInfo(cfg["offices"][office]["tz"])
         loc = now.astimezone(tz)
         if loc.weekday() == 6 or loc.date().isoformat() in cfg["offices"][office].get("holidays", []):
+            continue
+        if job == "india-result" and loc.date().isoformat() not in (cfg.get("result_day") or {}):
             continue
         h, m = map(int, hhmm.split(":"))
         slot = loc.replace(hour=h, minute=m, second=0, microsecond=0)

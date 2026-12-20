@@ -86,6 +86,9 @@ staff["staff_target_missed"] = dict(staff["staff_warning_strict"], date_label=DL
     deadline_result=FR(done=5, short=12, cat="missed", requests=REQ[:1], leads=58, calls=96, zero_days=6, conv=9, calls_per_day=10.7),
     manager_first="Ratika", deadline_warning="WARNING 2", deadline_target=dict(NEWT, per_day=3), justify=None,
     signoff="Rohit, reply with your justification and meet Ratika today. – Mannveer")
+MON = lambda r, c, k: {"month": "December", "received": r, "cold": c, "clients": k, "pending": r - c - k}
+for _k, _m in (("staff_target_achieved", MON(64, 14, 22)), ("staff_target_pending", MON(58, 15, 16)), ("staff_target_missed", MON(71, 24, 6))):
+    staff[_k]["deadline_result"]["month"] = _m
 for name, d in staff.items():
     open(os.path.join(OUT, name + ".html"), "w").write(EE.staff_email(d))
 
@@ -132,6 +135,7 @@ final = {"label": "10 December 2026", "period": "1 December 2026 – 10 December
                    "<b>Payments first:</b> 3 clients already have Initial Payment Request ticked – get accounts to confirm them today.",
                    "<b>Pair people up:</b> let Neha (achieved) sit with the people who missed for one hour this week.",
                    "<b>Check retained every evening</b> against each person's daily number and help the same day."]}
+final["rows"][0]["month"], final["rows"][1]["month"] = MON(71, 24, 6), MON(66, 20, 13)
 newrows = [{"name": n, "target": t, "done": 0, "deadline_label": "20 December 2026", "start_label": "11 December 2026", "days_left": 8,
             "per_day": -(-t // 8), "new": True} for n, t in [("Rohit Kumar", 10), ("Aman Preet", 17), ("Simran Kaur", 17), ("Neha Sharma", 17)]]
 open(os.path.join(OUT, "branch_manager_deadline_result.html"), "w").write(EX.branch_email(dict(branch, date_label=DL_DATE, deadline_final=final, deadline_rows=newrows)))
@@ -232,3 +236,27 @@ _md = {"day": "2026-12-16", "date_label": "Wednesday, 16 Dec 2026", "month_label
                    "karnal": [], "surrey_canada": [{"id": "3", "name": "Test Sales C", "role": "Sales Canada Team", "calls": 9, "noted": 9, "roi": 0, "ret_m": 0, "score": 52}]}}
 open(os.path.join(OUT, "marketing_lead_report.html"), "w").write(MKE.marketing_email(_md))
 print("marketing preview written")
+
+# ---------------------------------------------------------------- RESULT DAY (added 21 Dec 2026) – made-up data
+import copy
+import result_day as RD, result_engine as RE
+TH.CURRENT = TH.pick(date.today(), focus="Same-day first calls")
+open(os.path.join(OUT, "result_day_notice.html"), "w").write(RE.notice_email({
+    "manager": "Ratika", "branch": "Ludhiana", "date_label": "Friday, 11 Dec 2026", "until": "11:00 AM", "at": "11:59 AM", "deadline_label": "10 December 2026",
+    "rows": [{"name": r["name"], "target": r["target"], "done": r["done"], "waiting": r["requests"]} for r in final["rows"]], "requests": final["requests"]}))
+def _act(c, n, h, ret, out=True):
+    days = [{"day": a, "date": b, "in": "9:41 AM", "out": "6:04 PM" if out or i % 3 else "", "present": i != 4, "status": "Absent" if i == 4 else "Present", "leads": 6 + i % 3,
+             "calls": c + i % 4, "notes": n + i % 3, "retained": 1 if i in ret else 0, "hours": h - i % 2, "first": "10:05 AM", "last": "5:20 PM"}
+            for i, (a, b) in enumerate([("Tue", "01 Dec"), ("Wed", "02 Dec"), ("Thu", "03 Dec"), ("Fri", "04 Dec"), ("Sat", "05 Dec"), ("Mon", "07 Dec"), ("Tue", "08 Dec"), ("Wed", "09 Dec"), ("Thu", "10 Dec")])]
+    t = lambda k: sum(x[k] for x in days if x["present"])
+    return {"days": days, "present": 8, "work_days": 9, "leads": t("leads"), "calls": t("calls"), "notes": t("notes"), "retained": t("retained"), "calls_pd": round(t("calls") / 8, 1),
+            "notes_pd": round(t("notes") / 8, 1), "hours_pd": round(t("hours") / 8, 1), "no_activity": 0, "missing": 0 if out else 2, "forms": c // 4}
+_fr = dict(staff["staff_target_missed"]["deadline_result"], start_label="1 December 2026", zero_days=6, done=2, short=15)
+_rv = RD.review({"a": _act(9, 7, 4, (2, 7), False), "b": _act(22, 19, 7, (0, 1, 2)), "c": _act(26, 21, 8, (3, 5, 6))}, "a", _fr, MON(71, 24, 6), 6, 4)
+_tm = {"name": "Sample Counselor", "sent": True, "result": _fr, "month": MON(71, 24, 6), "review": _rv}
+open(os.path.join(OUT, "termination_notice.html"), "w").write(RE.termination_email({"full_name": "Sample Counselor", "first_name": "Sample", "manager": "Ratika",
+    "date_label": "Friday, 11 Dec 2026", "result": _fr, "month": _tm["month"], "review": _rv}))
+_b = copy.deepcopy(dict(branch, date_label=DL_DATE, deadline_final=final, deadline_rows=newrows))
+_b["deadline_final"]["rows"].insert(0, dict(FROW("Sample Counselor", "missed", 17, 2, "TERMINATION NOTICE SENT"), month=_tm["month"])); _b["terminations"] = [_tm]
+open(os.path.join(OUT, "branch_manager_result_day.html"), "w").write(EX.branch_email(_b))
+print("result-day previews written")

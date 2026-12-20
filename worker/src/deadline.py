@@ -59,7 +59,8 @@ def results(z, cfg, office, day, users):
         return {}
     tz = ZoneInfo(cfg["offices"][office]["tz"])
     lo = min(r["start"] for r in fin + run)
-    hi = max([r["end"] for r in fin] + [day])
+    until = cfg.get("_result_until") or ""        # result day (12.9): payments confirmed that morning still count
+    hi = max([r["end"] for r in fin] + [day] + ([until] if fin else []))
     deals = z.coql(f"select Deal_Name, Counselor_Owner, Date_Confirmation from Deals where "
                    f"(Date_Confirmation between '{lo}' and '{hi}' and Initial_Payment_Confirmation = 'Yes')")
     owner = lambda x: (x.get("Counselor_Owner") or {}).get("id")
@@ -72,7 +73,7 @@ def results(z, cfg, office, day, users):
     conv_cache = {}
     for r in fin:
         uid, start, end = r["staff_id"], date.fromisoformat(r["start"]), date.fromisoformat(r["end"])
-        mine = [x for x in deals if owner(x) == uid and r["start"] <= x["Date_Confirmation"] <= r["end"]]
+        mine = [x for x in deals if owner(x) == uid and r["start"] <= x["Date_Confirmation"] <= max(r["end"], until)]
         done, tgt = len(mine), r["target"]
         short = max(0, tgt - done)
         my_req = [{"name": x.get("Deal_Name") or "Deal", "id": x["id"],
@@ -94,7 +95,7 @@ def results(z, cfg, office, day, users):
         for x in mine:
             by_day[x["Date_Confirmation"]] = by_day.get(x["Date_Confirmation"], 0) + 1
         zero = sum(1 for d in wd if not by_day.get(d.isoformat()))
-        out[uid]["final"] = {"target": tgt, "done": done, "short": short, "cat": cat, "requests": my_req,
+        out[uid]["final"] = {"uid": uid, "target": tgt, "done": done, "short": short, "cat": cat, "requests": my_req,
                              "start": r["start"], "end": r["end"], "start_label": nice(start), "deadline_label": nice(end),
                              "leads": leads, "calls": calls, "work_days": len(wd), "zero_days": zero,
                              "conv": round(100 * done / leads) if leads else None,
