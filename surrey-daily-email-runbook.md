@@ -7,7 +7,7 @@ Last update: 11 Dec 2026 (**Claude.ai tasks paused – GitHub is the main sender
 1. **Zoho CRM is READ-ONLY.** Use only COQL / getRecords / getUsers. Never create, update or delete anything in CRM.
 2. **Never delete anything**, in CRM, Zoho People or Zoho Mail.
 3. **Send only from mannveer@surreyic.com.** Before sending, call `ZohoMail_list_accounts` and confirm the primary account is mannveer@surreyic.com. If it is not, STOP and send nothing.
-4. **Termination letters are NEVER sent to the employee.** At level 5, save a draft only (`ZohoMail_save_mail_draft`, to = the employee, from = mannveer@surreyic.com) and flag it in the boss email.
+4. **Termination letters are NEVER sent to the employee** (only exception: 12.9, a person Mannveer approved himself). At level 5, save a draft only (`ZohoMail_save_mail_draft`, to = the employee, from = mannveer@surreyic.com) and flag it in the boss email.
 5. Warning levels 3 and 4: **do not send** to the employee. Save the email as a draft in Mannveer's Drafts and list it in the boss email under "Waiting for Mannveer's approval". Reminders and warnings 1–2 send automatically.
 6. If CRM data looks broken (e.g. 0 leads org-wide on a weekday, or a query error you cannot fix), send nothing to staff. Email only mannveer@surreyic.com, explaining what failed.
 7. Never write lead phone numbers or emails into staff emails. Use the lead name and CRM link only.
@@ -368,6 +368,28 @@ problems (monthly X of Y and per-day need, who missed, people with 0 retained to
 with those who missed and report back, accounts to confirm the waiting payments, leads called before 1 PM, evening check).
 The GitHub backup does all of this in `worker/src/deadline.py` + `run.py`; templates: `deadline_result_block`, `deadline_block` (new target),
 `deadline_final_section`, `boss_deadline_section`, `manager_review_section`. Samples: `templates/previews/*deadline_result*.html`, `staff_target_*.html`.
+
+### 12.9 RESULT DAY at 11:59 AM (Mannveer, 21 Dec 2026)
+Used on the dates in `settings.yaml` → `result_day` (first: Mon 21 Dec 2026, Ludhiana, for the 20 Dec target). Every other day is normal.
+| Time (IST) | Who | What |
+|---|---|---|
+| 9:30 AM | Ludhiana staff | **nothing** |
+| 9:30 AM | Ratika only (no CC) | "Result Day Notice": tell the team they have until **11:00 AM** to complete all payments and update the CRM, result at **11:59 AM**; who stands where; payments waiting for accounts |
+| 11:59 AM | Ludhiana staff | the daily email with the target result (12.8) |
+| 11:59 AM | Ratika (CC as always) | the full branch report, target result first |
+- Karnal, Canada, filing, marketing and the 3 PM reminder are not changed.
+- The 11:30 AM job does the 11:59 send: it waits, reads fresh data at 11:45 and sends at 11:59 (`worker/src/result_day.py`). The watchdog checks it at
+  12:20 PM (job `india-result`). Payments confirmed on the result day itself, up to the moment the data is read, count for the old target.
+- The announced result is saved once (`worker_state.deadline_results.json`) and used by the boss report, so it never changes later.
+- **Staff email:** leads of the month *received = marked cold + became clients + still pending*. Not achieved: strict but never demotivating – the numbers, "Why is your
+  target not complete? What is the problem?", reply to this email, +1 warning, meet the branch manager, "you can complete the next target". Achieved: big graphic.
+- **Warning 4 because of a missed target = "Notice of Termination"** instead of the daily email: target, what was not completed, day-by-day work of the period, CRM / Forms
+  activity next to the rest of the team (a comparison is only written as a mistake when the person was more than 15% below the team), meet the branch manager immediately.
+  It is sent to the employee ONLY for the person Mannveer approved privately (GitHub secret `TERMINATION_APPROVED` = `<user id>:<deadline date>`). For anybody else it stays a
+  draft to Mannveer (rule 0.4). After a sent notice the person gets no more daily emails or reminders (`terminated` in strike_log).
+- Warning 3 stays a draft to Mannveer (rule 0.5).
+- Test: Actions → Backup emails → Run workflow: mode `staff`, office `india`, dry `false`, **test `true`**, phase `morning` or `final`.
+- Graphics: `graphics/*.png`.
 
 ### 12.7 Targets from the dashboard (from 10 Dec 2026 – Mannveer sets them at s-dashboard-ecru.vercel.app/targets)
 At the start of every 9:30 AM, 3 PM and boss run, read the targets with Supabase `execute_sql` (project surrey-dashboard):

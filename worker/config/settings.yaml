@@ -107,6 +107,15 @@ rules:
   # Level 3+ is still never sent to the employee (draft to Mannveer). Set to false to stop these warnings.
   deadline_miss_warning: true
 
+# RESULT DAY (Mannveer, 21 Dec 2026) – runbook 12.9. On this date the branch gets NO 9:30 AM staff emails:
+#   9:30 AM  = only the branch manager gets the "Result Day Notice" (payments + CRM until payments_until)
+#   send_at  = result emails to the branch staff + the full branch manager report (sent by the 11:30 AM run, which waits)
+# Other branches are not changed. The next day is normal again. For a new result day add one more date here.
+# Warning 4 because of a missed target = termination letter. It is sent to the employee only for the person Mannveer
+# approved privately (GitHub secret TERMINATION_APPROVED); for anybody else it is a draft to Mannveer.
+result_day:
+  "2026-12-21": {office: india, branch: ludhiana, send_at: "11:59", payments_until: "11:00 AM"}
+
 email_theme:               # weekly look of every email (src/themes.py) – changes by itself every Monday
   enabled: true             # false = the classic red look every day
   fixed:                    # optional: crimson | scarlet | noir | wine | rose | ember (all red) = keep one look (empty = rotate weekly)

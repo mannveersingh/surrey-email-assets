@@ -202,9 +202,8 @@ class Zoho:
                 break
             page += 1
         s, e = start_utc.strftime("%Y-%m-%dT%H:%M:%S"), end_utc.strftime("%Y-%m-%dT%H:%M:%S")
-        out = []
-        for f in forms:
-            page = 1
+        def one(f):                       # one form: its entries in the window (4 forms at a time, same order as before)
+            out, page = [], 1
             while page <= 5:
                 rr = requests.get(f'{base}/forms/{f["id"]}/records', headers=h,
                                   params={"limit": 100, "page": page}, timeout=60)
@@ -222,7 +221,10 @@ class Zoho:
                 if older or not (d.get("info") or {}).get("has_more"):
                     break
                 page += 1
-        return out
+            return out
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(4) as ex:
+            return [x for part in ex.map(one, forms) for x in part]
 
     def users(self):
         out, page = [], 1

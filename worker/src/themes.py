@@ -71,7 +71,7 @@ FIXED_MOTTOS = [
     "Quality notes and quick follow-ups win every week.",
 ]
 
-ICONS = [("Retainment Target", "🏆"), ("3 PM Reminder", "⏰"), ("Branch Manager", "🏢"), ("Sales Team", "📈"),
+ICONS = [("Notice of Termination", "📄"), ("Result Day", "⏰"), ("Retainment Target", "🏆"), ("3 PM Reminder", "⏰"), ("Branch Manager", "🏢"), ("Sales Team", "📈"),
          ("Warning Preview", "🛡️"), ("Your Week", "🗓️"), ("Daily CRM", "📊")]
 
 _BANNED = re.compile(r"\d|\b(salary|bonus|fire|fired|firing|terminat\w*|warning\w*|punish\w*|leave|money|pay|cut|lazy|fail\w*|automat\w*|computer\w*|system\w*|robot\w*|bot|ai|software|generated|machine\w*)\b", re.I)

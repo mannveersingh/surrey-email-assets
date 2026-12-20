@@ -103,6 +103,12 @@ def branch_email(d):
     verdict = ("The team is <b>on pace</b> for the monthly target." if d["on_pace"] else
                "The team is <b>behind pace</b> for the monthly target. Focus on the action plan below.")
     body += section(f'<p style="margin:0 0 12px;">Dear <b>{E(mgr)}</b>,</p><p style="margin:0 0 14px;">Here is the {E(br)} team\'s Zoho CRM report for <b>{E(d["date_label"])}</b> ({E(d.get("tz_label", "IST"))}). {verdict}</p>{bar}')
+    # the target result comes first (Mannveer, 21 Dec 2026)
+    if d.get("deadline_final"):
+        body += deadline_final_section(d["deadline_final"], mgr)
+        if d.get("terminations"):
+            import result_engine as RE          # lazy: only on a result day (runbook 12.9)
+            body += "".join(RE.branch_termination(t, mgr) for t in d["terminations"])
     # A
     body += section(h("A. Team performance") + numbered([
         f'Leads received: <b>{t["leads_in"]}</b> · contacted (call, note or scheduled call): <b>{t["contacted"]}</b>',
@@ -153,8 +159,6 @@ def branch_email(d):
                    f'<td style="padding:7px;border-bottom:1px solid {LINE};font-size:11px;color:{GREY};">{E(r.get("note",""))}</td></tr>')
         body += section(h("🕘 Attendance – check-in and check-out") + f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:12px;border:1px solid {LINE};border-collapse:separate;border-radius:8px;overflow:hidden;"><tr style="{GRAD}color:#fff;"><td style="padding:8px;font-weight:700;">Team member</td><td align="center" style="padding:8px;font-weight:700;">Check-in</td><td align="center" style="padding:8px;font-weight:700;">Check-out</td><td style="padding:8px;font-weight:700;">Note</td></tr>{ar}</table>'
                         + f'<p style="margin:6px 0 0;font-size:11.5px;color:{GREY};">Red = missing in Zoho People. Each person with a missing check-in or check-out has been asked for the reason in their own email (unless it was an approved half day). Please make sure they regularize it today.</p>')
-    if d.get("deadline_final"):
-        body += deadline_final_section(d["deadline_final"], mgr)
     if d.get("payment_requests"):
         body += payment_requests_section(d["payment_requests"], mgr)
     if d.get("deadline_rows"):
@@ -240,7 +244,7 @@ def deadline_final_section(df, manager="Ratika"):
     for i, r in enumerate(rows):
         bg = "#F1FAF4" if r["cat"] == "achieved" else ("#FFF8EC" if r["cat"] == "pending" else "#FDF2F2")
         tr += (f'<tr style="background:{bg};"><td style="padding:8px;border-bottom:1px solid {LINE};font-weight:600;">{E(r["name"])}'
-               + (f'<div style="font-size:10px;color:{RED};font-weight:700;">{E(r["warning"])}{"" if "approval" in r["warning"] else " issued"}</div>' if r.get("warning") else "") + '</td>'
+               + (f'<div style="font-size:10px;color:{RED};font-weight:700;">{E(r["warning"])}{"" if "approval" in r["warning"] or "SENT" in r["warning"] else " issued"}</div>' if r.get("warning") else "") + '</td>'
                f'<td align="center" style="padding:8px 2px;border-bottom:1px solid {LINE};">{r["target"]}</td>'
                f'<td align="center" style="padding:8px 2px;border-bottom:1px solid {LINE};font-weight:800;color:{GREEN if r["cat"] == "achieved" else DEEP};">{r["done"]}</td>'
                f'<td align="center" style="padding:8px 2px;border-bottom:1px solid {LINE};color:{AMBER};font-weight:700;">{r["requests"] or "–"}</td>'
@@ -260,7 +264,7 @@ def deadline_final_section(df, manager="Ratika"):
         out += section(alert(f'<b style="color:{AMBER};font-size:14px;">⏳ Payment confirmation pending – nearly there</b><br>'
                              + "<br>".join(f'<b>{E(r["name"])}</b> – {r["done"]} of {r["target"]}, {r["requests"]} payment(s) waiting for accounts' for r in pend)
                              + '<br>They complete the target as soon as accounts confirm these payments – see the 💳 list below.', "green"))
-    miss = [r for r in rows if r["cat"] == "missed"]
+    miss = [r for r in rows if r["cat"] == "missed" and "TERMINATION" not in (r.get("warning") or "")]
     if miss:
         cards = ""
         for r in miss:
@@ -269,6 +273,9 @@ def deadline_final_section(df, manager="Ratika"):
                      f'0 retained on {r["zero_days"]} of {r["work_days"]} days']
             if r.get("conv") is not None:
                 facts.append(f'{r["conv"]}% of leads retained' + (f' (achievers: {r["team_conv"]}%)' if r.get("team_conv") is not None else ""))
+            if r.get("month"):
+                m = r["month"]
+                facts.append(f'{E(m["month"])} leads: {m["received"]} received, {m["cold"]} cold, {m["clients"]} clients, <b>{m["pending"]} pending</b>')
             cards += (f'<tr><td style="padding:9px 10px;border-bottom:1px solid {LINE};{FONT}"><b style="color:{DEEP};">{E(r["name"])}</b>'
                       + (f' &nbsp;{badge(r["warning"], "w")}' if r.get("warning") else "")
                       + f'<div style="font-size:12px;color:#374151;margin-top:3px;line-height:1.6;">' + " · ".join(facts) + '</div>'
