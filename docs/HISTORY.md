@@ -257,8 +257,8 @@ box. Fixed: KPI boxes now wrap 3 per row on phones (`min-width:86px`; desktop st
 retainment-check stat labels. Result: 28 templates, 0 issues.
 
 ## Session 14 Dec 2026 (12:27) – existing warnings were hidden
-Mannveer: this morning's staff emails showed no warning for people who already have one (dashboard shows Alisha W3,
-Gurbakshish W2, Payal W2, …). Cause: staff email + branch report used the level only when TODAY was a new warning
+Mannveer: this morning's staff emails showed no warning for people who already have one (the dashboard
+shows their levels; names and levels are not written here – public repo). Cause: staff email + branch report used the level only when TODAY was a new warning
 (`status.startswith("w")`); on a clean day they showed "ALL CLEAR – 0 of 4". Fix: the current level from strike_log is
 always shown ("NO NEW MISS TODAY · WARNING 3 – still 3 of 4, N of 30 clean days"), ladder marks it, branch report shows w-level;
 tone still follows today (mood_level). Live from the next 9:30 AM run.

@@ -498,8 +498,8 @@ def staff_pass(args, cfg, z, only_branch=None, skip_branch=None, result=None):
             prefix = "🏆 Target achieved – "
         cc = cfg["ludhiana_staff_cc"] if u["branch"] == "ludhiana" else None
         subj = f'{prefix}Daily CRM Report – {u["full_name"]} – {label(day)}'
-        if lvl >= 3 and r["status"].startswith("w") and not getattr(args, "copy", False):
-            # Runbook 0.5: level 3+ is NEVER sent to the employee. Mannveer gets it to approve / forward himself.
+        if lvl >= 3 and r["status"].startswith("w") and not getattr(args, "copy", False) and not w3_approved(cfg, lvl, fr):
+            # Runbook 0.5: level 3+ is NEVER sent to the employee (only exception: w3_approved). Mannveer gets it to approve / forward himself.
             what = draft_to_mannveer(z, cfg, f"staff:{office}:{day}:{uid}", u["email"], cc, subj, html, args, tz, u["full_name"])
         else:
             what = send(z, cfg, f"staff:{office}:{day}:{uid}", u["email"], subj, html, cc, args, tz, u["full_name"])
@@ -636,6 +636,12 @@ def deadline_warning(cfg, uid, day, state, status, lab, note, fr, old_level=None
     why = f'Retainment target for {fr["deadline_label"]} not achieved ({fr["done"]} of {fr["target"]}) – {R.LEVEL_TXT[lvl]}.'
     return f"w{lvl}", R.LEVEL_TXT[lvl], why + (" " + note if note and status.startswith("w") else "")
 
+def w3_approved(cfg, lvl, fr):
+    """Mannveer approved (21 Dec 2026, settings warning3_approved): a Warning 3 that comes from a missed deadline target
+    listed there is SENT to the person (CC branch manager) instead of a draft. Every other level 3+ email stays a draft (rule 0.5)."""
+    return (lvl == 3 and bool(fr) and fr.get("cat") == "missed" and bool(fr.get("warning"))
+            and str(fr.get("end")) in {str(x) for x in (cfg.get("warning3_approved") or [])})
+
 def warn_label(w):
     """Level 3+ is only a draft for Mannveer (runbook 0.5) – never call it 'issued' to managers."""
     if w and w not in ("WARNING 1", "WARNING 2", "TERMINATION NOTICE SENT"):
@@ -676,7 +682,7 @@ def send_carried_results(args, cfg, z, office, users, strike, extra=None):
         subj = (f'⚠️ {lab} – ' if status.startswith("w") else "") + f'Retainment Target Result – {fr["deadline_label"]} – {u["full_name"]}'
         cc = cfg["ludhiana_staff_cc"] if u["branch"] == "ludhiana" else None
         key = f'target:{office}:{fr["end"]}:{uid}'
-        if lvl >= 3 and status.startswith("w") and not getattr(args, "copy", False):
+        if lvl >= 3 and status.startswith("w") and not getattr(args, "copy", False) and not w3_approved(cfg, lvl, fr):
             what = draft_to_mannveer(z, cfg, key, u["email"], cc, subj, html, args, tz, u["full_name"])
         else:
             what = send(z, cfg, key, u["email"], subj, html, cc, args, tz, u["full_name"])
@@ -711,7 +717,7 @@ def branch_final(cfg, rs, DR, manager, pend_by_uid=None):
             ask.append(f'{len(fr["requests"])} payment request(s) waiting for accounts')
         rows.append({"name": r["user"]["full_name"], **{k: fr[k] for k in ("target", "done", "short", "cat", "leads", "calls", "calls_per_day",
                      "conv", "team_conv", "zero_days", "work_days")}, "requests": len(fr["requests"]),
-                     "warning": warn_label(fr.get("warning")), "month": fr.get("month"), "cleared": fr.get("cleared", 0),
+                     "warning": fr["warning"] if w3_approved(cfg, 3, fr) and fr.get("warning") == "WARNING 3" else warn_label(fr.get("warning")), "month": fr.get("month"), "cleared": fr.get("cleared", 0),
                      "ask": "; ".join(ask[:3])})
         reqs += [dict(x, who=r["user"]["full_name"]) for x in fr["requests"]]
     if not rows:

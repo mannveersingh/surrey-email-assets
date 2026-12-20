@@ -389,7 +389,8 @@ Used on the dates in `settings.yaml` → `result_day` (first: Mon 21 Dec 2026, L
   The branch report says clearly "<name> is terminated"; no email ever says "Mannveer's approval" – it says **management approval**.
   It is sent to the employee ONLY for the person Mannveer approved privately (GitHub secret `TERMINATION_APPROVED` = `<user id>:<deadline date>`). For anybody else it stays a
   draft to Mannveer (rule 0.4). After a sent notice the person gets no more daily emails or reminders (`terminated` in strike_log).
-- Warning 3 stays a draft to Mannveer (rule 0.5).
+- Warning 3 stays a draft to Mannveer (rule 0.5) – EXCEPT a Warning 3 from a missed target whose end date is in `settings.yaml warning3_approved`
+  (Mannveer approved the 20 Dec 2026 one): that result email is sent to the person with CC to the branch manager, and reports show "WARNING 3 issued".
 - Test: Actions → Backup emails → Run workflow: mode `staff`, office `india`, dry `false`, **test `true`**, phase `morning` or `final`.
 - Graphics: `graphics/*.png` (21 Dec: `result-day-v3`, `target-achieved-v3`, `target-missed-v3` (light, little text) – new names so mail apps do not show a cached old picture).
 
