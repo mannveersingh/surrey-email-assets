@@ -309,6 +309,10 @@ Warning 3 emails stay drafts to Mannveer unless he approves them.
 says the Warning 4 person is terminated; KPI boxes not responsive in Zoho (fixed: no flex, Zoho drops flex-wrap); no "next target starts now"; no
 month-leads box in the achieved section; official termination letter; Result Day Notice more professional – result **12:00 PM**, pending work before
 **11:30 AM**, "please email me". All done, new graphics (`result-day-noon`, `*-v2`), tests sent to Mannveer and checked in Zoho, live on main.
+**Then (03:00):** doubled sign-off "– Mannveer. – Mannveer" fixed (writer strips any ending name, adds it once); graphics redone light, sharp
+(no colour reduction) and with 2–3 words only (`*-v3`); emoji row under the trophy removed. **Mannveer approved the termination letter** – the
+private secret `TERMINATION_APPROVED` is set, so at 12:00 the letter goes to the person with CC to the branch manager, and the branch report
+says "<name> is terminated. The official termination letter was sent … with a copy to you." Tests checked in Zoho, live on main.
 
 ---
 
