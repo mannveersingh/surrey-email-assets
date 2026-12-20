@@ -301,6 +301,10 @@ what, who to talk with). Normal 9:30 AM emails again the next day. More graphics
 `india-result`. The 11:30 AM job waits and sends at 11:59 (no Supabase change needed). Payments confirmed on the result morning count. Termination letter:
 draft to Mannveer unless he approves the person privately (secret `TERMINATION_APPROVED`). Public logs no longer show staff ids. The "equal boxes" fix of
 16 Dec had never reached GitHub (unfinished merge on the Mac) – merged now.
+**Checked:** test emails to Mannveer only (9:30 notice, 11:59 results, branch report, termination draft, Warning 3 draft); numbers match the
+dashboard. Wording fixed after reading the tests: the AI opening for a missed target is now firm but motivating (no "no more room" /
+"without exception", no blaming one day); the termination letter states facts only. Live on `main` before 9:30 AM. Termination letter and
+Warning 3 emails stay drafts to Mannveer unless he approves them.
 
 ---
 
@@ -308,7 +312,7 @@ draft to Mannveer unless he approves the person privately (secret `TERMINATION_A
 
 | When | What |
 |---|---|
-| Before Mon 21 Dec 2026 | Filing target period 11–20 Dec ends – set the next period in dashboard tab **Filing targets** (else only the ₹66,000 daily fallback, no period card). (`filing.live` is already true since 14 Dec.) |
+| Mon 21 Dec 2026, before 10 AM | Filing target period 11–20 Dec has ended and no new period exists yet – set the next period in dashboard tab **Filing targets** (else only the ₹66,000 daily fallback, no period card). (`filing.live` is already true since 14 Dec.) |
 | Any time | Claude.ai email tasks are PAUSED (11 Dec) and GitHub is the main sender. The 14 Dec switch-back was switched off. If Mannveer turns the Claude tasks on again, run PART B of `supabase/claude_off_mode.sql` first. |
 | Only if Claude tasks are switched back on | Mannveer uploads the new runbook **and both engine files** (`surrey-daily-email-runbook.md`, `surrey-email-engine.py`, `surrey-email-engine-extra.py` in the repo root = copies of docs/RUNBOOK.md and worker/src/email_engine*.py) to the Claude.ai project, so Claude runs follow 12.8 for the 20 Dec result. |
 | Every deadline | If the result should go out at 11:59 AM again, add the date in `settings.yaml` → `result_day` (runbook 12.9). |
