@@ -324,6 +324,9 @@ The Claude.ai project must hold the same text as this repo: `docs/RUNBOOK.md` �
 `worker/src/email_engine_extra.py` → `claude/surrey-email-engine-extra.py`. After changing one side, copy it to the other.
 
 ## 10. Change log
+- 2026-12-21 – **Absent / on leave on the report day = result email in the same run** (runbook 12.8, `run.py send_carried_results`,
+  `present_again`): no check-in wait any more; achievers who were absent also get it (and their warnings removed are saved); it is sent before the
+  branch manager report so the manager sees it; a failed send is kept in `deadline_carry` for the next run.
 - 2026-12-21 – **Result day at 12:00 PM** (runbook 12.9, `result_day.py`, `result_engine.py`, `settings.yaml result_day`): no 9:30 AM
   staff email for the result branch; branch manager gets a professional Result Day Notice at 9:30 (pending work before 11:30 AM); at
   12:00 the 11:30 run sends every result + the branch report. Achieved = **all warnings removed** (`deadline_cleared`). Warning 4 =

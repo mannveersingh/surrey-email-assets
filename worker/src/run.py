@@ -374,10 +374,8 @@ def staff_pass(args, cfg, z, only_branch=None, skip_branch=None, result=None):
         if fr and present:
             new_state.pop("deadline_carry", None)
             status, lab, note = deadline_warning(cfg, uid, day, new_state, status, lab, note, fr, (strike.get(uid) or {}).get("level", 0))
-        elif fr and not present and fr["cat"] != "achieved":
-            carry_absent[uid] = fr
         elif fr and not present:
-            DL.clear_warnings(new_state, fr)        # achieved but absent today: warnings removed all the same
+            carry_absent[uid] = fr      # absent / on leave: result still goes out today in its own email (Mannveer, 21 Dec 2026)
         pend = [l for l in f["leads"] if l["first_touch"] is None]
         late = [l for l in f["leads"] if l["first_touch"] and a <= l["first_touch"] <= b and (l["first_touch"] - l["created"]).total_seconds() > 86400]
         results[uid] = dict(user=u, f=f, misses=misses, state=new_state, status=status, label=lab, note=note,
@@ -413,11 +411,13 @@ def staff_pass(args, cfg, z, only_branch=None, skip_branch=None, result=None):
     for uid, r in results.items():
         u, f = r["user"], r["f"]
         if not r["present"]:
-            print("Absent on report day – no email")
-            hist.append({"day": day, "user": u["full_name"], "result": "absent – no email"})
-            if uid in carry_absent and not args.dry and not getattr(args, "copy", False) and not cfg["test_mode"]:
-                strike.setdefault(uid, dict(r["state"]))["deadline_carry"] = carry_absent[uid]; changed = True
-                print("Deadline result kept for an absent person's next email")
+            if uid in carry_absent:
+                print("Absent on report day – target result goes out in a separate email now")
+                if not args.dry and not getattr(args, "copy", False) and not cfg["test_mode"]:
+                    strike.setdefault(uid, dict(r["state"]))["deadline_carry"] = carry_absent[uid]; changed = True   # kept if the send fails
+            else:
+                print("Absent on report day – no email")
+                hist.append({"day": day, "user": u["full_name"], "result": "absent – no email"})
             continue
         if uid in terms:
             what = send_termination(args, cfg, z, office, day, u, terms[uid], tz)
@@ -509,8 +509,12 @@ def staff_pass(args, cfg, z, only_branch=None, skip_branch=None, result=None):
             hist.append({"day": day, "user": u["full_name"], "result": r["label"], "misses": [m["id"] for m in r["misses"]]})
     if changed:
         S.save("strike_log.json", strike); S.save("strike_history.json", hist[-3000:])
+    # Before the branch report, so the manager sees the absent people's result and warning too.
+    try:
+        send_carried_results(args, cfg, z, office, users, strike, carry_absent)
+    except Exception as e:
+        print("::warning::Target results for absent people skipped:", type(e).__name__, str(e)[:200])
     run_branch(args, cfg, z, office, day, results, att, attd, cg, DR, terms)
-    send_carried_results(args, cfg, z, office, users, strike, carry_absent)
 
 # ------------------------------------------------------------------ RESULT DAY helpers (runbook 12.9, result_day.py)
 def add_month(z, cfg, office, users, DR):
@@ -549,19 +553,16 @@ def apply_snapshot(v, snap, uid=None):
         fr.update(old)
 
 def present_again(z, cfg, office, day, results, carry_absent, strike, result):
-    """Absent on the report day but checked in today, and the missed target brings Warning 4: the letter goes out today too.
-    (Everybody else who was absent gets the separate 'Retainment Target Result' email – send_carried_results.)"""
-    us = [results[uid]["user"] for uid, fr in carry_absent.items() if fr["cat"] == "missed" and (strike.get(uid) or {}).get("level", 0) >= 3]
-    if not us:
-        return
-    att = D.attendance(z, cfg, result["date"], us)
-    for u in us:
-        uid = u["id"]; r = results[uid]
-        if att.get(uid) != "Present":
-            continue
-        fr = carry_absent.pop(uid)
-        r["status"], r["label"], r["note"] = deadline_warning(cfg, uid, day, r["state"], "ok", "", "", fr, (strike.get(uid) or {}).get("level", 0))
-        r["present"] = True
+    """Absent / on leave on the report day and the missed target brings Warning 4: the termination step runs today all the same
+    (Mannveer, 21 Dec 2026: on a result day everybody gets their result). The letter itself still needs approval (RD.may_terminate).
+    Everybody else who was absent gets the separate 'Retainment Target Result' email now – send_carried_results."""
+    for uid in [uid for uid, fr in carry_absent.items() if fr["cat"] == "missed" and (strike.get(uid) or {}).get("level", 0) >= 3]:
+        r, fr = results[uid], json.loads(json.dumps(carry_absent[uid]))
+        st = json.loads(json.dumps(r["state"]))
+        s_, l_, n_ = deadline_warning(cfg, uid, day, st, "ok", "", "", fr, (strike.get(uid) or {}).get("level", 0))
+        if st.get("level", 0) >= 4 and s_.startswith("w"):
+            carry_absent[uid].update(fr); carry_absent.pop(uid)
+            r["state"], r["status"], r["label"], r["note"], r["present"] = st, s_, l_, n_, True
 
 def plan_terminations(z, cfg, office, users, results, DR, months, result):
     """Warning 4 because of a missed target on the result day -> termination letter instead of the daily email.
@@ -649,8 +650,9 @@ def warn_label(w):
     return w
 
 def send_carried_results(args, cfg, z, office, users, strike, extra=None):
-    """Someone absent on the result day: as soon as they have checked in (any later 9:30 / 10:30 run or the 3 PM run),
-    send them a separate 'Retainment Target Result' email with the result and the warning (Mannveer, 11 Dec 2026)."""
+    """Someone absent / on leave on the report day of a target result: they get a separate 'Retainment Target Result' email
+    with the result and the warning in the SAME run as everybody else (Mannveer, 21 Dec 2026 – before: only after check-in).
+    A result kept in strike_log (deadline_carry) because a send failed goes out in the next run."""
     tz = cfg["offices"][office]["tz"]
     today = datetime.now(ZoneInfo(tz)).date().isoformat()
     due = {u["id"]: (strike.get(u["id"]) or {}).get("deadline_carry") or (extra or {}).get(u["id"]) for u in users}
@@ -658,13 +660,10 @@ def send_carried_results(args, cfg, z, office, users, strike, extra=None):
     if not due:
         return
     us = [u for u in users if u["id"] in due]
-    att = D.attendance(z, cfg, today, us)
     nxt = deadline_results(z, cfg, office, D.report_day(cfg, office), us)
     changed = False
     for u in us:
         uid = u["id"]
-        if att.get(uid) != "Present":
-            print("Target result for an absent person waits: not checked in yet today"); continue
         st = json.loads(json.dumps(strike.get(uid) or {"level": 0}))
         fr = due[uid]; st.pop("deadline_carry", None)
         if st.get("terminated"):
@@ -673,13 +672,14 @@ def send_carried_results(args, cfg, z, office, users, strike, extra=None):
         status, lab, note = deadline_warning(cfg, uid, today, st, "ok", "", "", fr, old)
         lvl = st.get("level", 0)
         br = cfg["branch_managers"][u["branch"]]["first"]
-        body = (EE.section(f'<p style="margin:0 0 12px;"><b>{HT.escape(u["first_name"])}</b>,</p><p style="margin:0;">You were absent on the day the result of '
-                           f'your retainment target was shared with the team, so here is your result for <b>{fr["deadline_label"]}</b>.</p>'
+        body = (EE.section(f'<p style="margin:0 0 12px;">Dear <b>{HT.escape(u["first_name"])}</b>,</p><p style="margin:0;">Here is the result of your '
+                           f'retainment target for <b>{fr["deadline_label"]}</b>. You were not in the office on the report day, so your result '
+                           f'comes to you in this separate email.</p>'
                            + EE.deadline_result_block(fr, u["first_name"], br, fr.get("warning"), 0)
                            + EE.deadline_block((nxt.get(uid) or {}).get("next")))
-                + EE.section('<p style="margin:6px 0 22px;font-size:13px;">Regards,<br><b>Mannveer Singh</b><br>CRM Administration · Surrey Immigration Consultancy</p>'))
+                + EE.section('<p style="margin:6px 0 22px;font-size:13px;">Kind regards,<br><b>Mannveer Singh</b><br>CRM Administration · Surrey Immigration Consultancy</p>'))
         html = EE.shell("Retainment Target Result", f'{HT.escape(u["full_name"])} · {fr["deadline_label"]}', body)
-        subj = (f'⚠️ {lab} – ' if status.startswith("w") else "") + f'Retainment Target Result – {fr["deadline_label"]} – {u["full_name"]}'
+        subj = (f'⚠️ {lab} – ' if status.startswith("w") else "🏆 Target achieved – " if fr["cat"] == "achieved" else "") + f'Retainment Target Result – {fr["deadline_label"]} – {u["full_name"]}'
         cc = cfg["ludhiana_staff_cc"] if u["branch"] == "ludhiana" else None
         key = f'target:{office}:{fr["end"]}:{uid}'
         if lvl >= 3 and status.startswith("w") and not getattr(args, "copy", False) and not w3_approved(cfg, lvl, fr):

@@ -317,6 +317,10 @@ says "<name> is terminated. The official termination letter was sent … with a 
 from that missed target is sent, CC branch manager; daily Warning 3s stay drafts). Audit: all Actions runs of 19–21 Dec succeeded and
 pg_cron starts were on time; one run at a time (concurrency) + sent log = no double emails; watchdog safe at 12:20; copies, previews,
 graphics, YAML and Python all checked; AGENTS rule 8 updated; staff names/levels removed from an old history line (git history still has it).
+**Then (03:45):** Mannveer: "send the email to [the absent counselor] also today, no problem she is on leave or absent – on result days email
+everyone." Changed (runbook 12.8): a person absent / on leave on the report day now gets the "Retainment Target Result" email in the same 12:00
+run (no check-in wait), achievers too (warnings removed and saved – before, an absent achiever got no email and the removal was not saved);
+Warning 4 still goes to the termination step (letter only with approval). It is sent before the branch report, so the manager sees it.
 
 ---
 
@@ -327,7 +331,7 @@ graphics, YAML and Python all checked; AGENTS rule 8 updated; staff names/levels
 | Mon 21 Dec 2026, before 10 AM | Filing target period 11–20 Dec has ended and no new period exists yet – set the next period in dashboard tab **Filing targets** (else only the ₹66,000 daily fallback, no period card). (`filing.live` is already true since 14 Dec.) |
 | Any time | Claude.ai email tasks are PAUSED (11 Dec) and GitHub is the main sender. The 14 Dec switch-back was switched off. If Mannveer turns the Claude tasks on again, run PART B of `supabase/claude_off_mode.sql` first. |
 | Only if Claude tasks are switched back on | Mannveer uploads the new runbook **and both engine files** (`surrey-daily-email-runbook.md`, `surrey-email-engine.py`, `surrey-email-engine-extra.py` in the repo root = copies of docs/RUNBOOK.md and worker/src/email_engine*.py) to the Claude.ai project, so Claude runs follow 12.8 for the 20 Dec result. |
-| Every deadline | If the result should go out at 11:59 AM again, add the date in `settings.yaml` → `result_day` (runbook 12.9). |
+| Every deadline | If the result should go out at a set time again (12:00 PM on 21 Dec), add the date in `settings.yaml` → `result_day` (runbook 12.9). |
 | When a 🛠️ Self-heal email arrives | Read it: ✅ fixed / 🔁 re-run = nothing to do; ⚠️ or 🔑 = needs a look. |
 | Every Monday | Check the first run of the week printed `Theme: week … saved` (Kiro motto). |
 | Every session (if Claude runs again) | Check Claude.ai runs still write `last_judged` / levels to `worker_state.strike_log.json`. |
