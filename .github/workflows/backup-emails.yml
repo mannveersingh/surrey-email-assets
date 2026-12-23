@@ -107,6 +107,7 @@ jobs:
             filing-evening) C="filingevening --office india --window 17-19" ;;
             marketing)    C="marketing --office india --window 9-13" ;;
             marketing-data) C="marketing --office india --dry" ;;
+            role-check)   C="ROLE-CHECK" ;;   # one-off read-only check, branch sales-filings-coordinator only
             "")           C="$MODE --office $OFFICE"
                           [ -n "$DAY" ] && C="$C --day $DAY"
                           [ "$DRY" = "true" ] && C="$C --dry"
@@ -117,6 +118,7 @@ jobs:
           echo "Job: ${JOB:-manual} -> $C"
           echo "cmd=$C" >> $GITHUB_OUTPUT
       - name: Send missing emails
-        run: python src/run.py ${{ steps.pick.outputs.cmd }}
+        run: |
+          if [ "${{ steps.pick.outputs.cmd }}" = "ROLE-CHECK" ]; then python tools/role_check.py; else python src/run.py ${{ steps.pick.outputs.cmd }}; fi
       # No email HTML is uploaded and no state is committed: this repo is public.
       # Warning levels and the sent log live in the private Supabase table worker_state.
