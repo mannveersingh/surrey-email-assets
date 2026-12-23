@@ -348,8 +348,9 @@ Security advisor: 0 errors; warnings are by design (is_admin used by RLS, pg_net
 worker_state have RLS without policies = closed on purpose). Dashboard: Vercel deploys green, site 200, sync 4 min old.
 **Fixed:** S-dashboard 4 Dependabot alerts (postcss via Next) → Next 15.5.31 + npm override postcss 8.5.35, `next build` ok, npm audit 0;
 all workflows checkout@v4→v5 and setup-python@v5→v6 (Node 24, removes the Node 20 warning; not v7 – it changes git credentials, self-heal).
-**Open:** S-dashboard secret scanning is OFF (this repo ON) – needs Mannveer's OK to switch on; the Mac's surrey-email-assets folder is still
-in an old unfinished merge (nothing unique in it – only conflicted preview files).
+**Then Mannveer approved all:** both fixes pushed (this repo 6b211d0, S-dashboard 7174c6d) and tested with dry runs; the Mac folder's old
+unfinished merge was cancelled and the folder updated to main (only conflicted preview files were dropped – nothing unique). Secret
+scanning for S-dashboard cannot be switched on: the repo is PRIVATE and GitHub offers it free only for public repos (fine – only Mannveer sees it).
 
 ---
 

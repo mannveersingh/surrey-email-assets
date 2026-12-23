@@ -298,7 +298,7 @@ Public on purpose: GitHub Actions minutes are free and unlimited only for public
 git history (scanned); GitHub secret scanning + push protection are ON; no workflow runs on pull_request, so outsiders'
 pull requests/forks can never run with our secrets; self-heal only reacts to runs of THIS repo; Action logs print counts
 only; all Supabase tables have RLS (only signed-in admins / the AI reader role see data; `anon` sees nothing).
-Settings in place (14 Dec 2026, both repos): Actions → "Require approval for all external contributors"; Workflow
+Settings in place (14 Dec 2026, both repos; S-dashboard is PRIVATE, so GitHub secret scanning is not available there): Actions → "Require approval for all external contributors"; Workflow
 permissions → "Read repository contents"; ruleset "Protect main" (block force pushes + restrict deletions, NO pull-request
 rule so normal pushes still work); Dependabot alerts + dependency graph ON. Never add a `pull_request_target` trigger.
 
