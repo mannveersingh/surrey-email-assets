@@ -372,7 +372,9 @@ nothing; workflows read-only, no pull_request triggers. Safe public or private.
 encrypted read-only run (branch `attendance-tz-check`, not on main). The day and the hours were already right.
 **Done:** converted for Canada only (runbook 12.1, AGENTS §10). Tested on 75 real person-days: all check-ins AM, all check-outs PM, India unchanged.
 Canada dry run clean; Mannveer said yes → live on main 24 Dec 2026, before the next 9:30 AM PT Canada run.
-**Open:** the dashboard Attendance tab still shows India time for Canada staff.
+**Then Mannveer said yes to the dashboard too:** S-dashboard Attendance tab + staff page show Canada staff in Surrey time, and the late mark is counted
+from the real Surrey check-in (Zoho's own was 1 hour off). Website display only (`apps/web/lib/attendance.ts`), copied Zoho data unchanged.
+**Open:** the dashboard AI chat still reads the raw India times for Canada staff (needs a change + redeploy of `ai-chat`).
 
 ---
 
