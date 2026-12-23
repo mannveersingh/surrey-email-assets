@@ -32,10 +32,12 @@ def branch_of(cfg, office, uid):
 
 def staff(z, cfg, office):
     o = cfg["offices"][office]
+    names = {" ".join(n.lower().split()) for n in o.get("role_names") or []}   # roles matched by Zoho role name
     out = []
     for u in z.users():
         rid = (u.get("role") or {}).get("id")
-        if rid not in o["roles"] or u["id"] in cfg["out_of_scope_users"] or u.get("status") != "active":
+        rname = " ".join(((u.get("role") or {}).get("name") or "").lower().split())
+        if (rid not in o["roles"] and rname not in names) or u["id"] in cfg["out_of_scope_users"] or u.get("status") != "active":
             continue
         out.append({"id": u["id"], "full_name": u.get("full_name", "").strip(" ."), "first_name": (u.get("first_name") or u.get("full_name", "")).split()[0],
                     "email": (u.get("email") or "").lower(), "role": (u.get("role") or {}).get("name", ""),

@@ -322,6 +322,15 @@ everyone." Changed (runbook 12.8): a person absent / on leave on the report day 
 run (no check-in wait), achievers too (warnings removed and saved – before, an absent achiever got no email and the removal was not saved);
 Warning 4 still goes to the termination step (letter only with approval). It is sent before the branch report, so the manager sees it.
 
+## Session 23 Dec 2026 – new Canada role "Sales and Filings Coordinator"
+**Asked (Mannveer):** "I want daily email sent to Sales and Filings Coordinator also. This role we add in Canada."
+**Done:** `settings.yaml → offices.canada.role_names: ["Sales and Filings Coordinator"]` and `data.staff()` now also accepts a user whose
+Zoho role **name** is in that list (case / spacing ignored). The role id was not known (no Zoho keys on the Mac), so the name is used. Result:
+the Coordinator is treated like Canada sales staff – 9:30 AM PT report, 3 PM PT reminder, row in Jasmine's branch report, boss report,
+marketing report, same warning rules, and (without a personal target) a share of the Surrey branch target. Runbook §2 + 11.x, AGENTS §3/§4c/§10.
+**Checked:** offline test with fake users (role picked up, inactive / other roles left out, India unchanged); all Python compiles.
+Work done in a clean worktree off `origin/main` – the old unfinished merge on the Mac was not touched.
+
 ---
 
 ## Open items / reminders

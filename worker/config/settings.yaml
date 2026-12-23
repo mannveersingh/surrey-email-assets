@@ -27,6 +27,7 @@ offices:
     tz: America/Vancouver
     tz_label: PT
     roles: ["1126240000004087841", "1126240000004087853"]   # Manager Canada Team, Sales Canada Team
+    role_names: ["Sales and Filings Coordinator"]            # Mannveer 23 Dec 2026: new Canada role, matched by its Zoho role name
     holidays: []
 
 branches:

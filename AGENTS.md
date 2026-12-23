@@ -69,7 +69,7 @@ add a section to it at the end of every session.
 | Staff daily reports – India | each Counselor/OTC (CC Ratika for Ludhiana) | 9:30 AM IST | 10:30 & 11:30 AM IST | 9:35 AM IST |
 | Branch reports – Ludhiana (Ratika), Karnal (Amanpreet) | CC Boota Sir + Gurjot Sir | 9:30 AM IST run | same | same |
 | 3 PM pending reminder – India | each staff | 3:00 PM IST | 3:45 PM IST | 3:05 PM IST |
-| Staff daily reports – Canada | Jasmine, Jaismeen (no CC) | 9:30 AM PT | 10:30 & 11:30 AM PT | 9:35 AM PT |
+| Staff daily reports – Canada | Manager / Sales Canada Team + Sales and Filings Coordinator (no CC) | 9:30 AM PT | 10:30 & 11:30 AM PT | 9:35 AM PT |
 | Branch report – Surrey Canada (Jasmine) | CC Boota Sir + Gurjot Sir | 9:30 AM PT run | same | same |
 | 3 PM pending reminder – Canada | each staff | 3:00 PM PT | 4:00 PM PT | 3:05 PM PT |
 | Boss report | bsidhu@surreyic.com, gsidhu@surreyic.ca | 6:00 PM PT | 7:30 & 8:30 PM PT | 6:05 PM PT |
@@ -218,7 +218,7 @@ the real To/CC), even when TEST_MODE=0. Mannveer switches to `true` himself when
 To Reema + Rakesh (Marketing Department), no CC (Boota removed 17 Dec) (`settings.yaml → marketing`). **LIVE since 17 Dec 2026** (`marketing.live: true`; false = TEST, Mannveer only). Sunday job `marketing-data` (pg_cron `email-backup-marketing-data` `1 4 * * 0`) saves Saturday's data for the dashboard, no email. History: manual run with `day=2026-11-01:2026-12-15` + dry → builds/saves every day, never emails. "Leads with team" = new leads of the day now owned by the team. Section "Suggested for the best leads": top 3 per branch, 5+ calls, ≥50% with a proper note (20+ chars, call or lead note same day), no warning; score 40% notes + 40% ROI + 20% calls.
 Job `marketing` (pg_cron `email-backup-marketing` `1 4 * * 1-6` = 9:31 AM IST; queues behind the 9:30 India staff run),
 watchdog slot 09:31, dedupe key `marketing:<day>`. Report day = yesterday (India day). Team = Counselor + OTC (India,
-branches Ludhiana/Karnal) and Manager / Sales Canada Team (Surrey). Sections: KPIs (created, assigned, COLD, retained
+branches Ludhiana/Karnal) and Manager / Sales Canada Team / Sales and Filings Coordinator (Surrey). Sections: KPIs (created, assigned, COLD, retained
 paid, new leads untouched on Reema/Rakesh/Boota/Mannveer) · by office · branch tables Ludhiana → Karnal → Surrey (created
 yesterday, cold yesterday, leads owned this month, created this month, retained this month, ROI = retained ÷ created ×100,
 rank) · every lead made COLD yesterday (who, when, office, lead, phone, last note). COLD = Lead_Type → "Cold" read from the
@@ -324,6 +324,10 @@ The Claude.ai project must hold the same text as this repo: `docs/RUNBOOK.md` �
 `worker/src/email_engine_extra.py` → `claude/surrey-email-engine-extra.py`. After changing one side, copy it to the other.
 
 ## 10. Change log
+- 2026-12-23 – Mannveer: new Canada role **Sales and Filings Coordinator** gets the daily emails. `settings.yaml → offices.canada.role_names`
+  (matched by Zoho role name, any case/spacing; `data.staff()`), so they get the 9:30 AM PT staff report + 3 PM reminder, are in Jasmine's
+  branch report, the boss report and the marketing report, follow the same warning rules, and without a personal target share the Surrey
+  branch remainder like a counselor. Add more role names there; the role id can replace the name later.
 - 2026-12-21 – **Absent / on leave on the report day = result email in the same run** (runbook 12.8, `run.py send_carried_results`,
   `present_again`): no check-in wait any more; achievers who were absent also get it (and their warnings removed are saved); it is sent before the
   branch manager report so the manager sees it; a failed send is kept in `deadline_carry` for the next run.
