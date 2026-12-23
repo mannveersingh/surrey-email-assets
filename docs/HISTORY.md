@@ -352,6 +352,20 @@ all workflows checkout@v4→v5 and setup-python@v5→v6 (Node 24, removes the No
 unfinished merge was cancelled and the folder updated to main (only conflicted preview files were dropped – nothing unique). Secret
 scanning for S-dashboard cannot be switched on: the repo is PRIVATE and GitHub offers it free only for public repos (fine – only Mannveer sees it).
 
+## Session 23 Dec 2026 (afternoon IST) – deactivated staff, public dashboard scan, full Zoho copy
+**Asked (Mannveer):** when a staff member is deactivated in Zoho, their retained clients must still count in the branch-manager and boss
+emails – never taken off the branch total. He made S-dashboard public for a scan (private again afterwards) and wants the dashboard to
+have everything from Zoho. Asked what "full access" means → he chose **"Dashboard copies all Zoho"** (read-only; emails keep reading
+Zoho directly).
+**Done – emails:** runbook 3b – branch totals count deals of every report-role user incl. deactivated (`data.branch_members_all`, Zoho
+`AllUsers`); branch report line "Includes N retained this month by former team members". Checked with dry runs on live data (branch and
+boss totals now include former staff; branches without former staff unchanged). Names are never written to the public logs or docs.
+**Done – dashboard:** migration 0012 (new deal/lead/call/note/task fields, tables contacts + meetings), zoho-sync deployed (checked
+byte-for-byte), staff from `AllUsers` (deactivated people now marked), Zoho Sign hourly, website totals keep former staff. Field names
+tested first with a dry sync on a branch. Backfill: all modules since 1 Oct, contacts/meetings/notes since 2023. Email and dashboard totals agree.
+**Scan of public S-dashboard:** no secrets in files or history; only the publishable Supabase key (public by design) – tested: it reads
+nothing; workflows read-only, no pull_request triggers. Safe public or private.
+
 ---
 
 ## Open items / reminders
