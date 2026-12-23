@@ -338,6 +338,19 @@ role added to `IN_SCOPE_ROLES` in `zoho-sync` (deployed from the Supabase dashbo
 Targets tab, automatic target 40 each (Surrey 200 shared) until Mannveer sets personal targets.
 Work done in a clean worktree off `origin/main` – the old unfinished merge on the Mac was not touched.
 
+## Session 23 Dec 2026 (later) – full audit (email repo, dashboard, Supabase, GitHub Actions)
+**Asked (Mannveer):** "audit all files and folders, Supabase, dashboard and all the git actions – make sure everything is good."
+**Healthy:** every email job of 22–23 Dec started on time from pg_cron and really sent (India staff 11, filing 7 + head, 3 PM 11, Canada 3,
+boss, preview, marketing, filing 4 PM / evening); copies sent; 0 failed runs in both repos since 20 Dec; watchdog 46× ok, no heal needed.
+Code compiles, YAML valid, root copies = worker/src + runbook, no secrets in files or history, 0 alerts in this repo. Supabase: 22 cron jobs
+(claude-back-on off on purpose), 372 ok / 0 failed runs in 48 h, GitHub calls all 204/200, 148 zoho-syncs in 24 h all ok, DB 93 MB.
+Security advisor: 0 errors; warnings are by design (is_admin used by RLS, pg_net in public, leaked-password check = paid plan; app_secrets /
+worker_state have RLS without policies = closed on purpose). Dashboard: Vercel deploys green, site 200, sync 4 min old.
+**Fixed:** S-dashboard 4 Dependabot alerts (postcss via Next) → Next 15.5.31 + npm override postcss 8.5.35, `next build` ok, npm audit 0;
+all workflows checkout@v4→v5 and setup-python@v5→v6 (Node 24, removes the Node 20 warning; not v7 – it changes git credentials, self-heal).
+**Open:** S-dashboard secret scanning is OFF (this repo ON) – needs Mannveer's OK to switch on; the Mac's surrey-email-assets folder is still
+in an old unfinished merge (nothing unique in it – only conflicted preview files).
+
 ---
 
 ## Open items / reminders
