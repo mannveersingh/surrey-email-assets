@@ -86,7 +86,7 @@ def branch_email(d):
     rows[{name, role, leads_in, contacted, calls, notes, pending, overdue, converted, retained, mtd_retained, status}],
     retained_list[{name, detail, module, id}], top[html], completed[html],
     not_completed[html], uncontacted[{name, detail, module, id, risk}], overdue_list[...], at_risk_deals[...],
-    absent[html], actions[html], support[html]"""
+    absent[html], actions[html], support[html], former[{name, mtd}] (deactivated staff whose retained still count)"""
     mgr = d.get("manager_first", "Ratika"); br = d.get("branch", "Ludhiana")
     t = d["team"]
     pct = round(100 * d["mtd_retained"] / d["target"]) if d["target"] else 0
@@ -100,6 +100,10 @@ def branch_email(d):
            f'<td style="background:#EFE3E4;border-radius:6px;height:14px;font-size:0;line-height:0;"><div style="width:{max(2, min(pct, 100))}%;background:{tcol};height:14px;border-radius:6px;"></div></td></tr></table>'
            f'<div style="font-size:12px;color:{GREY};">{pct}% of the {E(d["month_label"])} target of <b>{d["target"]}</b> · '
            f'{max(0, d["target"] - d["mtd_retained"])} still needed · {d["days_left"]} working day(s) left · need <b>{d["needed_per_day"]}</b> retained per day</div>')
+    if d.get("former"):                       # deactivated staff: their retained clients still count for the branch
+        who = ", ".join(f'{E(x["name"])} {x["mtd"]}' for x in d["former"])
+        bar += (f'<div style="font-size:12px;color:{GREY};margin-top:4px;">Includes <b>{sum(x["mtd"] for x in d["former"])}</b> '
+                f'retained this month by former team members: {who}.</div>')
     verdict = ("The team is <b>on pace</b> for the monthly target." if d["on_pace"] else
                "The team is <b>behind pace</b> for the monthly target. Focus on the action plan below.")
     body += section(f'<p style="margin:0 0 12px;">Dear <b>{E(mgr)}</b>,</p><p style="margin:0 0 14px;">Here is the {E(br)} team\'s Zoho CRM report for <b>{E(d["date_label"])}</b> ({E(d.get("tz_label", "IST"))}). {verdict}</p>{bar}')

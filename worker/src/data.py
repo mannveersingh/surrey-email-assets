@@ -42,6 +42,24 @@ def staff(z, cfg, office):
                     "branch": branch_of(cfg, office, u["id"])})
     return sorted(out, key=lambda s: (s["branch"], s["full_name"]))
 
+_MEMBERS = {}
+
+def branch_members_all(z, cfg, office):
+    """Mannveer 23 Dec 2026 (runbook 3b): everyone who has one of this office's report roles – ALSO DEACTIVATED users –
+    as {branch: {user_id: full_name}}. Branch retained totals (branch manager + boss reports) count the deals of all of
+    them, so deactivating someone never lowers the branch total. Cached per run."""
+    if office not in _MEMBERS:
+        o, out = cfg["offices"][office], {}
+        for u in z.users("AllUsers"):
+            if (u.get("role") or {}).get("id") in o["roles"] and u["id"] not in cfg["out_of_scope_users"]:
+                out.setdefault(branch_of(cfg, office, u["id"]), {})[u["id"]] = (u.get("full_name") or "").strip(" .")
+        _MEMBERS[office] = out
+    return _MEMBERS[office]
+
+def former_members(z, cfg, office, branch, active_ids):
+    """{id: name} of this branch's report-role users who are not in today's active list (deactivated)."""
+    return {k: v for k, v in branch_members_all(z, cfg, office).get(branch, {}).items() if k not in active_ids}
+
 _RETAINED = None
 
 def retained_links(z):

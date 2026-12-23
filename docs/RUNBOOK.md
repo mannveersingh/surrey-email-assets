@@ -112,6 +112,11 @@ COQL notes: wrap multi-condition WHERE in brackets; `Subject` on Calls errors; `
 
 - **Retained rule (set by Mannveer 25 Nov 2026, matches CRM report 1126240000007320568):** Deals with **Initial_Payment_Confirmation = 'Yes'** and **Date_Confirmation** in the current month (1st up to the report day), credited to the branch of the deal's **Counselor_Owner** (user lookup field on Deals). Do NOT use Retained_Date, Created_By or Owner for this. COQL: `select Deal_Name, Counselor_Owner, Date_Confirmation, Initial_Payment_Confirmation from Deals where (Date_Confirmation between 'YYYY-MM-01' and 'YYYY-MM-DD')`, then filter IPC = Yes and group by Counselor_Owner in Python. Deals whose Counselor_Owner is not branch staff are not credited to a branch: mention them in the boss target note.
 - "Retained on the report day" (per user and per branch) = same rule with Date_Confirmation = the report day.
+- **Deactivated staff still count for the branch (Mannveer 23 Dec 2026):** branch totals in the branch-manager and boss reports
+  (retained this month, retained on the report day, needed per day, pace) count the deals of **every** user who has one of the office's
+  report roles in Zoho – **also deactivated users** (Zoho users `type=AllUsers`; out-of-scope users stay out). Deactivating someone never
+  lowers the branch total. The branch report says "Includes N retained this month by former team members: <name> N". The team table and
+  every per-person email still list active staff only.
 - **Working days** = Mon–Sat, minus holidays for that country (India: 24 Nov 2026).
 - `days_left` = working days after the report day until month end. `needed_per_day` = ceil((target − MTD) / days_left) (0 if target reached).
 - `on_pace` = MTD ≥ target × working days elapsed (up to and including the report day) / working days in the month.

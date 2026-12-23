@@ -324,6 +324,9 @@ The Claude.ai project must hold the same text as this repo: `docs/RUNBOOK.md` �
 `worker/src/email_engine_extra.py` → `claude/surrey-email-engine-extra.py`. After changing one side, copy it to the other.
 
 ## 10. Change log
+- 2026-12-23 (later) – Mannveer: **deactivated staff's retained clients still count for their branch** (runbook 3b). `data.branch_members_all()`
+  reads Zoho users `AllUsers` once per office; branch-manager and boss totals count deals of active + deactivated report-role users; the
+  branch report adds "Includes N retained this month by former team members". Log prints counts only. Per-person emails unchanged.
 - 2026-12-23 – Mannveer: new Canada role **Sales and Filings Coordinator** gets the daily emails. role id `1126240000021359063` added to
   `settings.yaml → offices.canada.roles` (Gurinder Singh, Pooja Sharma on 23 Dec), so they get the 9:30 AM PT staff report + 3 PM reminder, are in Jasmine's
   branch report, the boss report and the marketing report, follow the same warning rules, and without a personal target share the Surrey

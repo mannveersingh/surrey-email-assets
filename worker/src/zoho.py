@@ -226,11 +226,12 @@ class Zoho:
         with ThreadPoolExecutor(4) as ex:
             return [x for part in ex.map(one, forms) for x in part]
 
-    def users(self):
+    def users(self, kind="ActiveUsers"):
+        """kind: ActiveUsers (default) or AllUsers (also deactivated users – branch retained totals)."""
         out, page = [], 1
         while True:
             r = requests.get(f'{self.c["crm_api"]}/users', headers=self._h(),
-                             params={"type": "ActiveUsers", "page": page, "per_page": 200}, timeout=60)
+                             params={"type": kind, "page": page, "per_page": 200}, timeout=60)
             r.raise_for_status(); j = r.json()
             out += j.get("users", [])
             if not j.get("info", {}).get("more_records"):

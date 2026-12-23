@@ -767,8 +767,12 @@ def run_branch(args, cfg, z, office, day, results, att, attd=None, cg=None, DR=N
         m = cfg["branch_managers"][br]
         rs = [r for r in results.values() if r["user"]["branch"] == br]
         ids = {r["user"]["id"] for r in rs}
-        mine = [x for x in deals if (x.get("Counselor_Owner") or {}).get("id") in ids]
+        former = D.former_members(z, cfg, office, br, ids)      # deactivated staff still count for the branch (23 Dec 2026)
+        mine = [x for x in deals if (x.get("Counselor_Owner") or {}).get("id") in ids | set(former)]
         mtd = len(mine); dayr = sum(1 for x in mine if x["Date_Confirmation"] == day)
+        former_mtd = [{"name": nm, "mtd": n} for k, nm in sorted(former.items(), key=lambda kv: kv[1])
+                      if (n := sum(1 for x in mine if x["Counselor_Owner"]["id"] == k))]
+        print(f"Branch {br}: {mtd} retained this month, {sum(x['mtd'] for x in former_mtd)} of them by {len(former_mtd)} former staff")
         need = math.ceil((m["target"] - mtd) / left) if left and mtd < m["target"] else 0
         rows, unc, ovl = [], [], []
         for r in rs:
@@ -787,6 +791,7 @@ def run_branch(args, cfg, z, office, day, results, att, attd=None, cg=None, DR=N
         d = {"manager_first": m["first"], "branch": br.replace("_", " ").title(), "tz_label": o["tz_label"], "date_label": label(day),
              "month_label": dd.strftime("%B %Y"), "target": m["target"], "mtd_retained": mtd, "day_retained": dayr, "days_left": left,
              "needed_per_day": need, "on_pace": mtd >= m["target"] * done_days / max(1, total), "team": team, "rows": rows,
+             "former": former_mtd,
              "retained_list": [{"name": x["Deal_Name"], "detail": x["Counselor_Owner"]["name"], "module": "Deals", "id": x["id"]} for x in mine if x["Date_Confirmation"] == day],
              "top": [x["name"] for x in sorted(rows, key=lambda x: -x["retained"])[:3] if x["retained"]],
              "completed": [], "not_completed": [], "uncontacted": unc[:8], "overdue_list": ovl[:8], "at_risk_deals": [],
@@ -1028,7 +1033,9 @@ def run_boss(args, cfg, z):
         for br in sorted({r["branch"] for r in rows}):
             m = cfg["branch_managers"][br]
             ids = {r["id"] for r in rows if r["branch"] == br}
-            mtd = sum(1 for x in deals if (x.get("Counselor_Owner") or {}).get("id") in ids)
+            cids = ids | set(D.former_members(z, cfg, office, br, ids))   # deactivated staff still count (23 Dec 2026)
+            mtd = sum(1 for x in deals if (x.get("Counselor_Owner") or {}).get("id") in cids)
+            print(f"Boss {br}: {mtd} retained this month ({mtd - sum(1 for x in deals if (x.get('Counselor_Owner') or {}).get('id') in ids)} by former staff)")
             last = dd.replace(day=calendar.monthrange(dd.year, dd.month)[1])
             hol = set(o.get("holidays", []))
             wd = lambda a, b: sum(1 for i in range((b - a).days + 1) if (a + timedelta(i)).weekday() != 6 and (a + timedelta(i)).isoformat() not in hol)
@@ -1037,7 +1044,7 @@ def run_boss(args, cfg, z):
             pace = mtd >= m["target"] * wd(first, dd) / max(1, tot_days)
             name = br.replace("_", " ").title()
             targets.append({"flag": "🇨🇦" if office == "canada" else "🇮🇳", "name": name, "target": m["target"], "mtd": mtd,
-                            "day": sum(1 for x in deals if x["Date_Confirmation"] == day and (x.get("Counselor_Owner") or {}).get("id") in ids),
+                            "day": sum(1 for x in deals if x["Date_Confirmation"] == day and (x.get("Counselor_Owner") or {}).get("id") in cids),
                             "days_left": left, "needed_per_day": need, "on_pace": pace})
             pct = round(100 * mtd / m["target"]) if m["target"] else 0
             offices.append({"flag": targets[-1]["flag"], "name": name, "verdict": "STABLE" if pace else ("WATCH" if pct >= 50 else "HIGH PRIORITY"),

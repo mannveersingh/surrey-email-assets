@@ -107,6 +107,7 @@ branch = {"manager_first": "Ratika", "branch": "Ludhiana", "tz_label": "IST", "d
           "target": 300, "mtd_retained": 38, "day_retained": 6, "days_left": 22, "needed_per_day": 12, "on_pace": False,
           "team": {"leads_in": 64, "contacted": 58, "calls": 210, "missed_calls": 3, "followups_done": 40, "followups_pending": 22, "overdue": 9, "converted": 8, "meetings": 0},
           "rows": [row("Neha Sharma", "top", 3, 12), row("Aman Preet", "rem", 0, 4), row("Rohit Kumar", "w1", 0, 1), row("Simran Kaur", "ok", 2, 9)],
+          "former": [{"name": "Former Member A", "mtd": 12}],      # deactivated staff: still counted in the 38
           "retained_list": [{"name": "Sample Client D", "detail": "Neha Sharma", "module": "Deals", "id": "5"}],
           "top": ["<b>Neha Sharma</b> – 3 retained, 38 calls"], "completed": ["40 follow-up tasks completed"],
           "not_completed": ["6 leads not contacted within 24 hours"],
