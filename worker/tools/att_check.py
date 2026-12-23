@@ -33,4 +33,4 @@ for row in res:
         out.append(day + " " + json.dumps(det) + " | CRM PT " + (f"{g[0]:%H:%M}-{g[-1]:%H:%M} ({len(g)})" if g else "-"))
 enc = subprocess.run(["openssl", "cms", "-encrypt", "-aes256", "-binary", "-outform", "DER", os.path.join(H, "att_check_cert.pem")],
                      input="\n".join(out).encode(), capture_output=True, check=True).stdout
-print(f"Canada staff {len(us)}, matched {n}"); print("ENC-BEGIN"); print(base64.b64encode(enc).decode()); print("ENC-END")
+print(f"Canada staff {len(us)}, matched {n}"); print("ENC-BEGIN"); print(base64.encodebytes(enc).decode()); print("ENC-END")
