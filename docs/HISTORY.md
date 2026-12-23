@@ -322,6 +322,17 @@ everyone." Changed (runbook 12.8): a person absent / on leave on the report day 
 run (no check-in wait), achievers too (warnings removed and saved – before, an absent achiever got no email and the removal was not saved);
 Warning 4 still goes to the termination step (letter only with approval). It is sent before the branch report, so the manager sees it.
 
+## Session 23 Dec 2026 – new Canada role "Sales and Filings Coordinator"
+**Asked (Mannveer):** "I want daily email sent to Sales and Filings Coordinator also. This role we add in Canada."
+**Then Mannveer asked who is in the role** – Claude checked it itself: a one-off read-only GitHub run (branch only, list encrypted in the
+public log, opened only on the Mac): **Gurinder Singh, Pooja Sharma** (both active), role id `1126240000021359063`.
+**Done:** role id added to `settings.yaml → offices.canada.roles` (no code change). Result:
+the Coordinator is treated like Canada sales staff – 9:30 AM PT report, 3 PM PT reminder, row in Jasmine's branch report, boss report,
+marketing report, same warning rules, and (without a personal target) a share of the Surrey branch target. Runbook §2 + 11.x, AGENTS §3/§4c/§10.
+**Checked:** YAML loads, all Python compiles.
+Mannveer said yes → **live on main 23 Dec 2026 before the 9:30 AM PT Canada run** (the role-check tool stays on branch `sales-filings-coordinator`, not on main).
+Work done in a clean worktree off `origin/main` – the old unfinished merge on the Mac was not touched.
+
 ---
 
 ## Open items / reminders

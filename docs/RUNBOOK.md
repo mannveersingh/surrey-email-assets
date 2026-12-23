@@ -37,7 +37,7 @@ IST window string: `'YYYY-MM-DDT00:00:00+05:30'` to `'YYYY-MM-DDT23:59:59+05:30'
 | Office | Roles (role id) |
 |---|---|
 | India (IST) | Counselor 1126240000001100840 · OTC Department 1126240000001100822 |
-| Canada (PT) | Manager Canada Team 1126240000004087841 · Sales Canada Team 1126240000004087853 |
+| Canada (PT) | Manager Canada Team 1126240000004087841 · Sales Canada Team 1126240000004087853 · Sales and Filings Coordinator 1126240000021359063 (added 23 Dec 2026) |
 
 - **Admission Counselor (role id 1126240000001573011) is OUT of scope** (removed 20 Nov 2026). No staff email, no strike, no scorecard row.
 - Skip disabled users. If a disabled user still owns open scheduled calls or leads, list that in the boss email under Decisions ("needs reassignment").
@@ -293,7 +293,7 @@ The engine picks the mood automatically (`pick_mood`); set `mood` only to overri
 - Record every missing check-in / check-out in the "Attendance" section of `claude/surrey-strike-log.md`.
 
 ### 12.2 No retainment → justification (`justify`)
-- **Counselors** (Counselor, Manager Canada Team, Sales Canada Team – **not OTC unless they have a personal target**) who were present and retained **0** clients on the report day (3b rule) get the red "💬 Retainment check – justification needed" box: *"Yesterday you had X leads assigned to you and Y leads you created. You made Z calls, but no client was retained."*, their month-to-date vs personal goal, and 3 questions to answer by reply (why, who they will retain this week, what is blocking). `justify = {leads_assigned, leads_created, calls, mtd, goal, closest[]}` – `closest` = up to 3 of their deals created this month with payment not yet confirmed (names only), or empty. `goal` = the personal target from 11.5. Anyone with a personal target (including Palak, OTC) is asked for justification.
+- **Counselors** (Counselor, Manager Canada Team, Sales Canada Team, Sales and Filings Coordinator – **not OTC unless they have a personal target**) who were present and retained **0** clients on the report day (3b rule) get the red "💬 Retainment check – justification needed" box: *"Yesterday you had X leads assigned to you and Y leads you created. You made Z calls, but no client was retained."*, their month-to-date vs personal goal, and 3 questions to answer by reply (why, who they will retain this week, what is blocking). `justify = {leads_assigned, leads_created, calls, mtd, goal, closest[]}` – `closest` = up to 3 of their deals created this month with payment not yet confirmed (names only), or empty. `goal` = the personal target from 11.5. Anyone with a personal target (including Palak, OTC) is asked for justification.
 - **Branch managers:** the branch report lists them in `zero_retained` = `[{name, leads_assigned, leads_created, calls, mtd}]` (a table) and asks the manager to reply with a branch justification and plan. Also `attendance_rows` = every present staff member with a missing check-in / check-out (Absent people shown as "Absent").
 
 ### 12.3 Charts (optional)
