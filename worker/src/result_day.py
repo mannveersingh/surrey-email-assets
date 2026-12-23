@@ -145,7 +145,8 @@ def activity(z, cfg, office, users, start, end):
         rows = []
         for d in days:
             de = att[d].get(u["email"]) or {}
-            fi, lo = D._t(de.get("FirstIn")), D._t(de.get("LastOut"))
+            atz = cfg["offices"][office]["tz"] if office == "canada" else None; src = de.get("responseTimezone")
+            fi, lo = D._t(de.get("FirstIn"), atz, src), D._t(de.get("LastOut"), atz, src)
             e = sorted(x for x in ev if x.date() == d)
             rows.append({"day": d.strftime("%a"), "date": d.strftime("%d %b"), "in": fi, "out": lo,
                          "present": bool(fi or e), "status": de.get("Status") or "",

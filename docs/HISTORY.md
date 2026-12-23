@@ -366,6 +366,13 @@ tested first with a dry sync on a branch. Backfill: all modules since 1 Oct, con
 **Scan of public S-dashboard:** no secrets in files or history; only the publishable Supabase key (public by design) – tested: it reads
 nothing; workflows read-only, no pull_request triggers. Safe public or private.
 
+## Session 24 Dec 2026 – Canada attendance in Surrey time
+**Asked (Mannveer):** show check-in and check-out in PST for the Canada office staff only.
+**Found:** Zoho People sends all times in India time, so Canada emails showed e.g. "9:33 PM – 5:49 AM" instead of 9:03 AM – 5:19 PM. Checked with an
+encrypted read-only run (branch `attendance-tz-check`, not on main). The day and the hours were already right.
+**Done:** converted for Canada only (runbook 12.1, AGENTS §10). Tested on 75 real person-days: all check-ins AM, all check-outs PM, India unchanged.
+**Open:** the dashboard Attendance tab still shows India time for Canada staff.
+
 ---
 
 ## Open items / reminders

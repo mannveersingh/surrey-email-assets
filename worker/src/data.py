@@ -184,11 +184,19 @@ def sign_times(z, cfg, office, day, users):
             out.setdefault(by_local[local], []).append(datetime.fromtimestamp(int(r["created_time"]) / 1000, tz))
     return out
 
-def _t(v):
-    """'05-Dec-2026 09:52 AM' / '09:52 AM' / '-' -> '9:52 AM' or ''."""
+def _t(v, tz=None, src=None):
+    """'05-Dec-2026 09:52 AM' / '09:52 AM' / '-' -> '9:52 AM' or ''.
+    Zoho People returns every time in India time (`responseTimezone`, here src), also for the Canada staff:
+    with tz the time is changed to that office's local time (runbook 12.1, 24 Dec 2026)."""
     v = (v or "").strip()
     if v in ("", "-", "--"):
         return ""
+    if tz:
+        try:
+            t = datetime.strptime(v, "%d-%b-%Y %I:%M %p").replace(tzinfo=ZoneInfo(src or "Asia/Kolkata"))
+            return t.astimezone(ZoneInfo(tz)).strftime("%I:%M %p").lstrip("0")
+        except (ValueError, KeyError):   # time without a date, or an unknown zone name: show it as Zoho sent it
+            print("Attendance time not converted (unexpected format)")
     v = v.split(" ", 1)[1] if v[:2].isdigit() and "-" in v[:7] else v
     return v.lstrip("0")
 
@@ -204,7 +212,9 @@ def attendance_detail(z, cfg, day, users):
         if not det:
             continue
         status = det.get("Status") or ""
-        out[u["id"]] = {"status": status, "first_in": _t(det.get("FirstIn")), "last_out": _t(det.get("LastOut")),
+        tz = cfg["offices"]["canada"]["tz"] if u.get("branch") == "surrey_canada" else None   # Canada only: Surrey time
+        src = det.get("responseTimezone")
+        out[u["id"]] = {"status": status, "first_in": _t(det.get("FirstIn"), tz, src), "last_out": _t(det.get("LastOut"), tz, src),
                         "worked": det.get("TotalHours") or det.get("WorkingHours") or "",
                         "half_day": "half" in status.lower() or "half" in str(det.get("LeaveStatus", "")).lower()}
     return out

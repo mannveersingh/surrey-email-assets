@@ -293,6 +293,7 @@ The engine picks the mood automatically (`pick_mood`); set `mood` only to overri
 
 ### 12.1 Attendance block in every staff email (`attendance`)
 - From the 2a attendance call for the report day: `first_in` and `last_out` as local times ("9:52 AM"; empty if missing), `worked` (TotalHours), `status`, and when the shift start is known `shift_start`, `late_by` ("22 min") and `early_out`.
+- **Canada office: Surrey (PT) time** (Mannveer, 24 Dec 2026). Zoho People returns every time in India time (`responseTimezone: Asia/Kolkata`), also for the Canada staff: "09:33 PM" is 9:03 AM in Surrey. Convert `FirstIn` / `LastOut` to `America/Vancouver` for Canada staff only (staff email + branch report); the day and the hours stay as Zoho gives them. India staff: no change.
 - The engine shows three cards: CHECK-IN, CHECK-OUT, HOURS RECORDED.
 - **Missing check-in or check-out** (one of the two times is empty) **and it was not an approved half day** (`half_day: true` when the status or leave says half day / 0.5 day): the email shows a red box asking the person to **reply to the email today with the reason and apply a regularization in Zoho People** ("If this was an approved half day, mention it."). This is an attendance issue, not a CRM strike.
 - Record every missing check-in / check-out in the "Attendance" section of `claude/surrey-strike-log.md`.

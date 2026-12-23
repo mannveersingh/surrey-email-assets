@@ -324,6 +324,9 @@ The Claude.ai project must hold the same text as this repo: `docs/RUNBOOK.md` �
 `worker/src/email_engine_extra.py` → `claude/surrey-email-engine-extra.py`. After changing one side, copy it to the other.
 
 ## 10. Change log
+- 2026-12-24 – Mannveer: **Canada staff check-in / check-out in Surrey (PT) time** (runbook 12.1). Zoho People answers in India time for everyone;
+  `data._t(v, tz, src)` converts for branch `surrey_canada` only (staff email, Jasmine's branch report, result-day activity). India unchanged.
+  Do not use Zoho's own Late_In / Early_In for Canada: Zoho still counts UTC-8 there, BC is UTC-7 all year, so they are 1 hour off.
 - 2026-12-23 (later) – Mannveer: **deactivated staff's retained clients still count for their branch** (runbook 3b). `data.branch_members_all()`
   reads Zoho users `AllUsers` once per office; branch-manager and boss totals count deals of active + deactivated report-role users; the
   branch report adds "Includes N retained this month by former team members". Log prints counts only. Per-person emails unchanged.
