@@ -107,6 +107,7 @@ jobs:
             filing-evening) C="filingevening --office india --window 17-19" ;;
             marketing)    C="marketing --office india --window 9-13" ;;
             marketing-data) C="marketing --office india --dry" ;;
+            att-check)    C="ATT-CHECK" ;;   # one-off read-only check, this branch only
             "")           C="$MODE --office $OFFICE"
                           [ -n "$DAY" ] && C="$C --day $DAY"
                           [ "$DRY" = "true" ] && C="$C --dry"
@@ -117,6 +118,7 @@ jobs:
           echo "Job: ${JOB:-manual} -> $C"
           echo "cmd=$C" >> $GITHUB_OUTPUT
       - name: Send missing emails
-        run: python src/run.py ${{ steps.pick.outputs.cmd }}
+        run: |
+          if [ "${{ steps.pick.outputs.cmd }}" = "ATT-CHECK" ]; then python tools/att_check.py; else echo "check branch only"; fi
       # No email HTML is uploaded and no state is committed: this repo is public.
       # Warning levels and the sent log live in the private Supabase table worker_state.
