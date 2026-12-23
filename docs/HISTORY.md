@@ -331,6 +331,11 @@ the Coordinator is treated like Canada sales staff – 9:30 AM PT report, 3 PM P
 marketing report, same warning rules, and (without a personal target) a share of the Surrey branch target. Runbook §2 + 11.x, AGENTS §3/§4c/§10.
 **Checked:** YAML loads, all Python compiles.
 Mannveer said yes → **live on main 23 Dec 2026 before the 9:30 AM PT Canada run** (the role-check tool stays on branch `sales-filings-coordinator`, not on main).
+**Then Mannveer: "add Sales and Filings Coordinator in dashboard also so I see their performance".** Done in S-dashboard (commit
+e9b4d59): `teams` row Sales and Filings Coordinator → team Counselor, office Canada (migration 0011, run in the Supabase SQL editor),
+role added to `IN_SCOPE_ROLES` in `zoho-sync` (deployed from the Supabase dashboard; deployed code checked byte-for-byte = repo) and
+`workers/sync/sync.py`. Their 2 staff rows were set at once (staff list syncs only hourly). Checked live: both under Surrey (Canada) on the
+Targets tab, automatic target 40 each (Surrey 200 shared) until Mannveer sets personal targets.
 Work done in a clean worktree off `origin/main` – the old unfinished merge on the Mac was not touched.
 
 ---
