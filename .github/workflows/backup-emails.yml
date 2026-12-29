@@ -61,18 +61,13 @@ jobs:
       TEST_MODE: ${{ inputs.test == 'true' && '1' || vars.TEST_MODE || '1' }}   # 1 = every email goes only to mannveer@surreyic.com
       PYTHONUNBUFFERED: "1"
       TERMINATION_APPROVED: ${{ secrets.TERMINATION_APPROVED }}   # private approval by Mannveer (runbook 12.9)
+      NOTICE_PAYLOAD: ${{ secrets.NOTICE_PAYLOAD }}
       KIRO_API_KEY: ${{ secrets.KIRO_API_KEY }}   # optional: Kiro writes the personal text (worker/src/writer.py)
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with: {python-version: "3.12"}
       - run: pip install -r requirements.txt
-      - name: Install Kiro (AI writer for the personal text; skipped when the KIRO_API_KEY secret is not set)
-        if: env.KIRO_API_KEY != ''
-        continue-on-error: true      # if Kiro cannot install, the emails still go out with the fixed text
-        run: |
-          curl -fsSL https://cli.kiro.dev/install | bash
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Pick the job
         id: pick
         env:
