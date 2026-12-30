@@ -376,6 +376,23 @@ Canada dry run clean; Mannveer said yes → live on main 24 Dec 2026, before the
 from the real Surrey check-in (Zoho's own was 1 hour off). Website display only (`apps/web/lib/attendance.ts`), copied Zoho data unchanged.
 **Open:** the dashboard AI chat still reads the raw India times for Canada staff (needs a change + redeploy of `ai-chat`).
 
+## Session 29 Dec 2026 – one warning level corrected, correction email sent
+**Asked (Mannveer):** withdraw one staff member's latest warning for a personal reason he accepted, and email them (CC branch manager).
+**Done:** level in `worker_state.strike_log.json` lowered by one, correction email sent and found in the Sent folder. Names and details are
+kept out of this public repo. Method: one-off job on branch `state-check` (not on main), private text in a temporary GitHub secret, since deleted.
+**Learned:** a GitHub run can stay "queued" with 0 jobs and cannot be cancelled; start a new one (the sent-log check prevents doubles).
+
+## Session 30 Dec 2026 – team questionnaire website
+**Asked (Mannveer):** a one-page questionnaire in a new folder `Questionnaire` for Vercel, company colours: daily report + any problem, questions
+in audio, staff answer and press send, and it arrives at mannveer@surreyic.com from the staff member's own Zoho Mail.
+**Done:** `Questionnaire/` – 6 spoken questions (Kokoro voice, mp3 files), typed answers saved on the device, Zoho sign-in on send, `api/send.js`
+sends from the person's own mailbox (only @surreyic.com / .ca; receiver fixed in code; nothing stored). Subject starts with `[Any problem]` /
+`[Help needed]` when they said yes. Tested on the Mac with a fake Zoho only – no real email sent.
+**Decision:** he uploads the folder straight to Vercel (vercel.com/drop), not through GitHub.
+**Then:** live at https://bossreport-drab.vercel.app. Mannveer: it must never open another email app, only Zoho Mail → the mailto button is removed.
+Checked: Zoho's compose link (`mail.zoho.in/zm/#compose`) cannot be pre-filled, so automatic sending uses Zoho sign-in; by hand = copy + open Zoho Mail.
+**Open:** he creates the Zoho "Server-based Application" client and puts its 2 keys in Vercel (`Questionnaire/README.md`), then one real test.
+
 ---
 
 ## Open items / reminders

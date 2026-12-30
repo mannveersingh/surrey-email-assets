@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Daily team questionnaire</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#8a0f17">
+<link rel="icon" href="logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap">
+<style>
+:root{--red:#c8102e;--deep:#8a0f17;--dark:#7a0c14;--ink:#2b2b2b;--grey:#5f6670;--line:#ebd3d5;--soft:#fbf6f6;--tint:#fdf2f2}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--soft);color:var(--ink);font:16px/1.55 Inter,'Segoe UI',Arial,sans-serif;color-scheme:light}
+h1,h2,p{margin:0}
+button,input,textarea,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.top{background:#fff}
+.in{width:min(100% - 32px,760px);margin-inline:auto}
+.top .in{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-block:14px}
+.top img{width:84px;height:auto;display:block}
+.top p{text-align:right;font-size:14px;color:var(--grey)}
+.top b{display:block;color:var(--deep)}
+.hero{background:var(--deep);color:#fff}
+.hero .in{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:32px;align-items:center;padding-block:44px 84px}
+h1{font-size:clamp(32px,6vw,46px);line-height:1.08;letter-spacing:-.02em;text-wrap:balance}
+.hero p{margin-top:14px;max-width:46ch}
+.hero .play{width:104px;height:104px;background:#fff;color:var(--deep)}
+.hero .play svg{width:40px;height:40px}
+.hero figure{margin:0;display:grid;justify-items:center;gap:10px;font-size:14px}
+main{margin-top:-44px;padding-bottom:56px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:26px}
+.card+.card{margin-top:16px}
+.who{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+label,.lab{display:block;font-weight:600;font-size:15px}
+input,select,textarea{display:block;width:100%;margin-top:6px;min-height:48px;padding:11px 13px;border:1px solid #b99da0;border-radius:9px;background:#fff}
+textarea{min-height:112px;resize:vertical;line-height:1.5}
+::placeholder{color:#6f6668;opacity:1}
+.q{border:0;margin:0}
+.ask{display:grid;grid-template-columns:60px minmax(0,1fr);gap:18px;align-items:center}
+.play{width:60px;height:60px;border:0;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;cursor:pointer;position:relative;flex:none}
+.play:hover{filter:brightness(.92)}
+.play svg{width:24px;height:24px;fill:currentColor}
+.play .pause,.on .play .go{display:none}.on .play .pause{display:block}
+.ask h2{font-size:20px;line-height:1.35;text-wrap:pretty}
+.ask small{font-size:14px;color:var(--grey);display:block}
+.bar{height:4px;border-radius:4px;background:var(--line);margin-top:18px;overflow:hidden}
+.bar i{display:block;height:100%;width:100%;background:var(--red);transform:scaleX(0);transform-origin:left}
+.pick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+.pick label{position:relative;display:flex;align-items:center;gap:10px;min-height:52px;padding:10px 14px;border:1px solid #b99da0;border-radius:9px;cursor:pointer}
+.pick input{width:20px;height:20px;min-height:0;margin:0;flex:none;accent-color:var(--red)}
+.pick label:has(:checked){border-color:var(--red);background:var(--tint)}
+.ans{margin-top:18px}
+.err{color:#b3121f;font-weight:600;font-size:15px;margin-top:8px}
+.bad{border-color:#b3121f;box-shadow:0 0 0 1px #b3121f}
+.end{margin-top:16px;text-align:center}
+.send{width:100%;min-height:60px;border:0;border-radius:12px;background:var(--red);color:#fff;font-size:18px;font-weight:700;cursor:pointer}
+.send:hover{background:var(--deep)}.send:disabled{background:#a7898c;cursor:default}
+.end p{font-size:14px;color:var(--grey);margin-top:12px}
+.note{border-color:var(--red);background:var(--tint);margin-bottom:16px}
+.note button,.done button{margin-top:14px;min-height:46px;padding:0 18px;border:1px solid var(--red);border-radius:9px;background:#fff;color:var(--deep);font-weight:600;cursor:pointer}
+.done{text-align:center;padding-block:52px}
+.done svg{width:76px;height:76px}
+.done h2{font-size:30px;margin-top:14px;line-height:1.2}.done p{margin-top:10px;overflow-wrap:anywhere}
+footer{background:var(--dark);color:#fff;text-align:center;font-size:14px;padding:22px 16px}
+@media(max-width:600px){
+ .hero .in{gap:20px;padding-block:32px 72px}.hero .play{width:76px;height:76px}.hero .play svg{width:30px;height:30px}
+ .card{padding:20px 16px}.who,.pick{grid-template-columns:minmax(0,1fr)}
+ .ask{grid-template-columns:54px minmax(0,1fr);gap:14px}.ask .play{width:54px;height:54px}.ask h2{font-size:18px}
+}
+</style>
+</head>
+<body>
+<header class="top"><div class="in"><img src="logo.png" alt="Surrey Immigration Consultancy" width="84" height="79"><p><b>Surrey Immigration Consultancy</b>Team questionnaire</p></div></header>
+<section class="hero"><div class="in">
+ <div><h1>Tell me about your day</h1><p>Press play to listen to each question, then type your answer. Your report goes to Mannveer from your own Zoho Mail.</p></div>
+ <figure data-clip="intro"><button class="play" type="button" aria-label="Listen to the welcome message"><svg class="go" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg><svg class="pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button><span>Start here</span></figure>
+</div></section>
+<main class="in">
+ <div class="card note" id="note" role="alert" tabindex="-1" hidden><p id="noteText"></p><button type="button" id="other" hidden>Sign out of this Zoho account</button> <button type="button" id="byHand" hidden>Copy answers and open Zoho Mail</button></div>
+ <form id="form" novalidate>
+  <section class="card who" aria-label="Your details">
+   <div><label for="name">Your name</label><input id="name" autocomplete="name" maxlength="80"><p class="err" id="name-err" hidden>Please write your name.</p></div>
+   <div><label for="office">Office</label><select id="office"><option value="">Choose office</option><option>Ludhiana</option><option>Karnal</option><option>Surrey, Canada</option></select><p class="err" id="office-err" hidden>Please choose your office.</p></div>
+   <div><label for="date">Report date</label><input id="date" type="date"><p class="err" id="date-err" hidden>Please choose the date.</p></div>
+  </section>
+  <div id="list" style="margin-top:16px"></div>
+  <div class="end"><button class="send" id="send">Send my report</button><p>Zoho may ask you to sign in and allow sending. Your answers stay on this device until they are sent.</p></div>
+ </form>
+ <section class="card done" id="sent" tabindex="-1" hidden>
+  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#15803d"/><path d="M6.5 12.5l3.7 3.7 7.3-8" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <h2>Your report is sent</h2><p id="doneText"></p><button type="button" id="again">Write another report</button>
+ </section>
+</main>
+<footer>Surrey Immigration Consultancy · Ludhiana · Karnal · Surrey, Canada</footer>
+<script type="module">
+const TO='mannveer@surreyic.com',KEY='surrey-report',$=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+// Private browsing can block storage; the page must still open.
+const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+const MSG={
+ not_set_up:'Sending with Zoho is not switched on yet. Your answers are safe here. You can copy them and send them in Zoho Mail yourself.',
+ cancelled:'You did not allow Zoho to send the report, so it was not sent. Your answers are still here. Press “Send my report” to try again.',
+ expired:'The Zoho sign-in ran out, so the report was not sent. Your answers are still here. Press “Send my report” to try again.',
+ not_staff:'That Zoho account is not a Surrey Immigration email. Sign out of it, then press “Send my report” again and sign in with your @surreyic.com or @surreyic.ca email.',
+ incomplete:'Some answers are missing, so the report was not sent. Please check the form and press “Send my report” again.',
+ failed:'Zoho Mail could not send the report. Your answers are still here. Try again, or copy them and send them in Zoho Mail yourself.',
+ blocked:'This browser is blocking storage, so Zoho sign-in cannot work here. Open the page in a normal window, not a private one.',
+ unsure:'The connection stopped before Zoho answered. Look in your Zoho Mail Sent folder first. If the report is not there, press “Send my report” again.'};
+
+const {intro,questions}=await (await fetch('questions.json')).json();
+const playBtn=document.querySelector('.hero .play').innerHTML;
+$('list').innerHTML=questions.map((q,i)=>`<section class="card q" data-clip="${q.id}">
+<div class="ask"><button class="play" type="button" aria-label="Listen to question ${i+1}">${playBtn}</button><div><small>Question ${i+1} of ${questions.length}${q.required?'':' (optional)'}</small><h2 id="${q.id}-q">${esc(q.text)}</h2></div></div>
+<div class="bar" aria-hidden="true"><i></i></div>
+${q.choices?`<div class="pick" role="radiogroup" aria-labelledby="${q.id}-q">${q.choices.map((c,n)=>`<label><input type="radio" name="${q.id}-c" id="${q.id}-c${n}" value="${esc(c)}">${esc(c)}</label>`).join('')}</div>`:''}
+<div class="ans" id="${q.id}-box"><label for="${q.id}">Your answer</label><textarea id="${q.id}" maxlength="4000" aria-describedby="${q.id}-q" placeholder="${esc(q.hint)}"></textarea></div>
+<p class="err" id="${q.id}-err" hidden></p></section>`).join('');
+
+/* ---- audio: one player for the whole page ---- */
+const audio=new Audio();let live=null;
+const words=id=>id==='intro'?intro:questions.find(q=>q.id===id).text;
+function stop(){audio.pause();window.speechSynthesis?.cancel();live?.classList.remove('on');live=null}
+function fallback(box){ // the audio file did not load: let the device read the question
+ if(live!==box)return;
+ if(!window.speechSynthesis)return stop();
+ const u=new SpeechSynthesisUtterance(words(box.dataset.clip));u.lang='en-IN';u.rate=.95;u.onend=()=>{if(live===box)stop()};speechSynthesis.speak(u)}
+document.querySelectorAll('[data-clip]').forEach(box=>box.querySelector('.play').onclick=()=>{
+ if(live===box)return stop();
+ stop();live=box;box.classList.add('on');
+ audio.src=`audio/${box.dataset.clip}.mp3`;
+ audio.play().catch(e=>{if(e.name!=='AbortError')fallback(box)})});
+audio.onended=stop;
+audio.ontimeupdate=()=>{const b=live?.querySelector('.bar i');if(b&&audio.duration)b.style.transform=`scaleX(${audio.currentTime/audio.duration})`};
+
+/* ---- form: saved on this device while typing ---- */
+const picked=q=>document.querySelector(`[name="${q.id}-c"]:checked`)?.value||'';
+const opened=q=>!q.choices||picked(q)===q.choices[q.openOn];
+const read=()=>({name:$('name').value.trim(),office:$('office').value,date:$('date').value,
+ answers:Object.fromEntries(questions.map(q=>[q.id,{choice:q.choices?picked(q):'',text:$(q.id).value.trim()}]))});
+const show=()=>questions.forEach(q=>$(q.id+'-box').hidden=!opened(q));
+function fill(d){
+ $('name').value=d.name||'';$('office').value=d.office||'';$('date').value=d.date||today();
+ for(const q of questions){const a=d.answers?.[q.id]||{};$(q.id).value=a.text||'';
+  q.choices?.forEach((c,n)=>$(`${q.id}-c${n}`).checked=a.choice===c)}
+ show()}
+let saved={};try{saved=JSON.parse(store.get(KEY))||{}}catch{}
+// An unfinished report from an earlier day keeps its answers but takes today's date, unless it is on its way back from Zoho.
+const url=new URLSearchParams(location.search);
+if(saved.day!==today()&&!url.has('code'))saved.date=today();
+fill(saved);
+const save=()=>store.set(KEY,JSON.stringify({...read(),day:today()}));
+$('form').oninput=e=>{show();save();const w=e.target.closest('.q,.who>div');w?.querySelectorAll('.err').forEach(x=>x.hidden=true);w?.querySelectorAll('.bad').forEach(x=>{x.classList.remove('bad');x.removeAttribute('aria-invalid')})};
+
+function check(){
+ let first=null;
+ const bad=(el,err,text)=>{if(text)err.textContent=text;err.hidden=false;el.classList.add('bad');el.setAttribute('aria-invalid','true');first??=el};
+ for(const id of['name','office','date'])if(!$(id).value.trim())bad($(id),$(id+'-err'));
+ for(const q of questions){const e=$(q.id+'-err');
+  if(q.choices&&!picked(q))bad($(q.id+'-c0'),e,'Please choose one.');
+  else if(q.required&&opened(q)&&!$(q.id).value.trim())bad($(q.id),e,'Please write your answer.')}
+ first?.focus();return !first}
+function tell(code){$('noteText').textContent=MSG[code]||MSG.failed;$('other').hidden=code!=='not_staff';$('byHand').hidden=!['not_set_up','failed'].includes(code);$('note').hidden=false;$('note').focus()}
+function busy(text){$('send').disabled=!!text;$('send').textContent=text||'Send my report'}
+
+$('form').onsubmit=e=>{e.preventDefault();$('note').hidden=true;if(!check())return;stop();
+ const state=crypto.randomUUID();
+ if(!save()||!store.set(KEY+'-state',state)){tell('blocked');return}
+ busy('Opening Zoho…');location.href='/api/login?state='+state};
+addEventListener('pageshow',e=>{if(e.persisted)busy('')});
+
+// Only Zoho Mail is ever opened. Zoho's compose link cannot be filled in from outside, so the answers are copied for pasting.
+$('byHand').onclick=async()=>{if(!check())return;const d=read();
+ const text=`Daily Report – ${d.name} – ${d.office} – ${d.date}\n\n`+questions.map((q,i)=>{const a=d.answers[q.id];return `${i+1}. ${q.text}\n${[a.choice,opened(q)?a.text:''].filter(Boolean).join('\n')||'No answer'}`}).join('\n\n');
+ try{await navigator.clipboard.writeText(text)}catch{$('noteText').textContent='This browser did not allow copying. Please try another browser.';return}
+ $('noteText').textContent=`Your answers are copied. In Zoho Mail, paste them into the new email and send it to ${TO}.`;
+ open('https://mail.zoho.in/zm/#compose','_blank','noopener')};
+$('other').onclick=()=>{open('https://accounts.zoho.in/logout','_blank','noopener');$('noteText').textContent='When Zoho has signed you out, come back here and press “Send my report”. Then sign in with your Surrey Immigration email.'};
+$('again').onclick=()=>{$('sent').hidden=true;$('form').hidden=false;$('name').focus()};
+
+/* ---- back from Zoho ---- */
+if(url.has('code')||url.has('error')){
+ history.replaceState(null,'','/');
+ const state=store.get(KEY+'-state');store.del(KEY+'-state');
+ if(url.has('error'))tell({access_denied:'cancelled',not_set_up:'not_set_up',expired:'expired'}[url.get('error')]||'failed');
+ else if(!state||state!==url.get('state'))tell('expired');
+ else{
+  busy('Sending your report…');const d=read();let r;
+  try{r=await (await fetch('/api/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...d,code:url.get('code')})})).json()}catch{r={error:'unsure'}}
+  busy('');
+  if(r.ok){fill({name:d.name,office:d.office});save();$('form').hidden=true;$('sent').hidden=false;
+   $('doneText').textContent=`Thank you, ${d.name}. Mannveer will receive it from ${r.from}.`;$('sent').focus();scrollTo(0,0)}
+  else tell(r.error)}
+}
+</script>
+</body>
+</html>

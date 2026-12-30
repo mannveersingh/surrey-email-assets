@@ -1,0 +1,11 @@
+{
+  "intro": "Hello, and thank you for your work today. Please listen to each question, and type your answer below it. When you finish, press the send button.",
+  "questions": [
+    {"id": "done", "title": "Work completed", "text": "What work did you complete today?", "hint": "Calls, follow-ups, files, meetings, payments…", "required": true},
+    {"id": "pending", "title": "Work pending", "text": "What work is still pending, and what is the reason?", "hint": "Write the work and why it is not finished. If nothing is pending, write “Nothing”.", "required": true},
+    {"id": "problem", "title": "Any problem", "text": "Did you have any problem today? If yes, please explain what happened.", "hint": "What happened, and when?", "required": true, "choices": ["No problem", "Yes, I had a problem"], "openOn": 1},
+    {"id": "help", "title": "Help needed", "text": "Do you need help from anyone? If yes, tell me who can help you, and with what.", "hint": "Who can help, and with what?", "required": true, "choices": ["No help needed", "Yes, I need help"], "openOn": 1},
+    {"id": "tomorrow", "title": "Plan for next day", "text": "What is your plan for your next working day?", "hint": "Your two or three most important tasks", "required": true},
+    {"id": "suggestion", "title": "Your suggestion", "text": "Do you have any suggestion, or anything else you want to tell me?", "hint": "You can leave this empty", "required": false}
+  ]
+}

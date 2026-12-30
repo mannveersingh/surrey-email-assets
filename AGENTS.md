@@ -57,6 +57,7 @@ add a section to it at the end of every session.
 | Settings | `worker/config/settings.yaml` | Offices, roles, branches, CC, holidays, grace (targets here = emergency fallback only) |
 | Shared state | Supabase table `worker_state` | `strike_log.json`, `three_pm_log.json`, `sent_log.json`, `staff_dates.json` |
 | Dashboard | repo `mannveersingh/S-dashboard`, Vercel | Staff performance website + “Emails” tab + **Targets** tab; sign-in with Zoho / email code / password (its AGENTS.md) |
+| Team questionnaire | `Questionnaire/` (own Vercel project, folder uploaded by hand with Vercel Drop, not from GitHub) | One-page daily report with spoken questions; each person sends it from **their own** Zoho Mail to Mannveer. Separate from the email jobs. See its README |
 | AI-written text | `worker/src/writer.py` + secret `KIRO_API_KEY` | Kiro writes intro / done / not-correct / tips / sign-off in Mannveer's voice; every number checked, else fixed text |
 
 ---

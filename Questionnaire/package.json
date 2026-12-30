@@ -1,0 +1,6 @@
+{
+  "name": "surrey-questionnaire",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" }
+}
