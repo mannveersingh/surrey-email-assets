@@ -166,6 +166,63 @@ def collect(z, cfg, office, day, users):
             r["open_calls"] = [c for c in r["open_calls"] if (c.get("What_Id") or {}).get("id") not in reema]
     return res
 
+def followups(z, cfg, office, day, users):
+    """Runbook 3, read live (2 Jan 2027 – before, these lines were fixed at 0). None if Zoho could not be read: the email then
+    leaves the lines out instead of showing a number that was not checked.
+    {uid: {missed: [calls not returned], meetings: [Events of the day], done: n tasks completed that day,
+           ahead: n open tasks due today or later, due: [open tasks + scheduled calls due on `day`]}}"""
+    tz = cfg["offices"][office]["tz"]
+    a, b = day_window(tz, day); A, B = iso(a), iso(b)
+    today = datetime.now(ZoneInfo(tz)).date().isoformat()
+    own = ",".join(f"'{u['id']}'" for u in users)
+    out = {u["id"]: {"missed": [], "meetings": [], "done": 0, "ahead": 0, "due": []} for u in users}
+    oid = lambda x: (x.get("Owner") or {}).get("id")
+    wid = lambda x: (x.get("What_Id") or {}).get("id")
+    try:
+        skip = retained_links(z)
+        calls = z.coql(f"select Call_Start_Time, Call_Type, Call_Duration, Outgoing_Call_Status, What_Id, Who_Id, Owner from Calls where (Owner in ({own}) and Call_Start_Time between '{A}' and '{B}')")
+        tasks = z.coql(f"select Subject, Due_Date, What_Id, Who_Id, Owner from Tasks where ((Owner in ({own}) and Due_Date >= '{min(day, today)}') and Status not in ('Completed'))")
+        done = z.coql(f"select Closed_Time, Owner from Tasks where ((Owner in ({own}) and Status = 'Completed') and Closed_Time between '{A}' and '{B}')")
+        events = z.coql(f"select Event_Title, Start_DateTime, Owner from Events where (Owner in ({own}) and Start_DateTime between '{A}' and '{B}')")
+        # missed calls: returned = a later call or note on the same record
+        missed = [c for c in calls if c.get("Call_Type") == "Missed"]
+        recs = [wid(c) for c in missed if wid(c)]
+        later = {}
+        if recs:
+            for c in z.coql_in("select What_Id, Call_Start_Time, Call_Type, Call_Duration from Calls where What_Id in ({ids})", recs):
+                if c.get("Call_Type") != "Missed" and c.get("Call_Duration") and c.get("Call_Start_Time"):
+                    later.setdefault(wid(c), []).append(P(c["Call_Start_Time"]))
+            for n in z.coql_in("select Parent_Id, Created_Time from Notes where Parent_Id in ({ids})", recs):
+                later.setdefault((n.get("Parent_Id") or {}).get("id"), []).append(P(n["Created_Time"]))
+        # open work due on the day (runbook 4a: retained clients and leads now owned by Reema do not count)
+        sched = [c for c in calls if c.get("Call_Type") != "Missed" and not c.get("Call_Duration") and c.get("Outgoing_Call_Status") == "Scheduled"]
+        linked = lambda x: wid(x) in skip or (x.get("Who_Id") or {}).get("id") in skip
+        what = {wid(x) for x in tasks + sched if wid(x)}
+        reema = {l["id"] for l in z.coql_in("select Owner from Leads where id in ({ids})", list(what)) if oid(l) == cfg["reema_user_id"]} if what else set()
+        ok = lambda x: oid(x) in out and not linked(x) and wid(x) not in reema
+    except Exception as e:
+        print("::warning::Follow-up numbers left out (Zoho query failed):", type(e).__name__); return None
+    tm = lambda v: P(v).astimezone(ZoneInfo(tz)).strftime("%I:%M %p").lstrip("0")
+    for c in missed:
+        if oid(c) in out and not any(t > P(c["Call_Start_Time"]) for t in later.get(wid(c), [])):
+            out[oid(c)]["missed"].append({"name": (c.get("What_Id") or c.get("Who_Id") or {}).get("name") or "Caller not saved in CRM",
+                                          "detail": tm(c["Call_Start_Time"]), "module": "Calls", "id": c["id"], "risk": False})
+    for e in events:
+        if oid(e) in out:
+            out[oid(e)]["meetings"].append({"name": e.get("Event_Title") or "Meeting", "detail": tm(e["Start_DateTime"]), "module": "Events", "id": e["id"], "risk": False})
+    for t in done:
+        if oid(t) in out:
+            out[oid(t)]["done"] += 1
+    for t in tasks:
+        if ok(t):
+            out[oid(t)]["ahead"] += (t.get("Due_Date") or "") >= today
+            if t.get("Due_Date") == day:
+                out[oid(t)]["due"].append({"name": t.get("Subject") or "Task", "detail": "task due today", "module": "Tasks", "id": t["id"], "risk": False})
+    for c in sched:
+        if ok(c):
+            out[oid(c)]["due"].append({"name": (c.get("What_Id") or {}).get("name") or "Call", "detail": "call at " + tm(c["Call_Start_Time"]), "module": "Calls", "id": c["id"], "risk": False})
+    return out
+
 def sign_times(z, cfg, office, day, users):
     """{user_id: [datetime,...]} of Zoho Sign requests sent on the report day."""
     a, b = day_window(cfg["offices"][office]["tz"], day)

@@ -164,7 +164,7 @@ def filing_email(d):
 
     if four:
         need = max(0.0, tg - d["collected"])
-        intro = (f'This is your <b>4:00 PM check</b>. You have collected <b>{inr(d["collected"])}</b> in second payments today. '
+        intro = (f'This is your <b>{d.get("time_label", "4:00 PM")} check</b>. You have collected <b>{inr(d["collected"])}</b> in second payments today. '
                  + (f'You still need <b style="color:{RED};">{inr(need)}</b> before the end of the day to reach {inr(tg)}.' if need else
                     'You have already reached today\'s target – well done. Keep collecting.')
                  + (f' You also have <b style="color:{RED};">{nm} deal{"s" if nm != 1 else ""}</b> past the 24-hour stage limit – fix them before you leave.' if nm else ''))

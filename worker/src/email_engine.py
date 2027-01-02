@@ -889,7 +889,7 @@ def boss_email(d):
     body += section(f'''<p style="margin:0 0 12px;">Dear Boota Sir and Gurjot Sir,</p>
 <p style="margin:0 0 14px;">Here is today's Zoho CRM performance report for the sales team. Each team member will also get their own email tomorrow morning (India 9:30 AM IST, Canada 9:30 AM PT) with their pending leads and direct CRM links.</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:{SOFT};border:1px solid {LINE};border-radius:8px;"><tr><td style="padding:12px 14px;font-size:12px;line-height:1.7;">
-<b style="color:{DEEP};">Roles covered in this report</b><br>🇮🇳 <b>India</b> (IST): Counselor · OTC<br>🇨🇦 <b>Canada</b> (PT): Manager Canada Team · Sales Canada Team</td></tr></table>''')
+<b style="color:{DEEP};">Roles covered in this report</b><br>🇮🇳 <b>India</b> (IST): Counselor · OTC<br>🇨🇦 <b>Canada</b> (PT): Manager Canada Team · Sales Canada Team · Sales and Filings Coordinator</td></tr></table>''')
     body += section(alert('<b style="color:'+RED+';font-size:14px;">⚡ Decisions needed today</b><br>' + "<br>".join(f"<b>{i}.</b> {t}" for i,t in enumerate(d["decisions"],1))))
     if d.get("deadline_blocks") or d.get("manager_review"):
         import email_engine_extra as EX      # lazy: email_engine_extra imports this file

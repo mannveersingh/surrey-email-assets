@@ -65,6 +65,7 @@ MARK = {"target": ("Retainment Target Result",), "staff": ("Daily CRM Report", "
         "filinghead": ("Filing Head Daily Report", "Filing Team Report"), "marketing": ("Daily Sales Team Lead Report",), "filingevening": ("Filing Evening Summary",)}
 
 WAITED = set()
+MANUAL_RE = re.compile(r" – Updated \d{1,2}:\d\d [AP]M")       # subject ending of an email sent with the dashboard button (send_now.py)
 
 def wait_if_claude_busy(z, tz, kind):
     """If Claude sent an email of this kind in the last 20 minutes, its run is still going: wait, then re-check."""
@@ -74,7 +75,7 @@ def wait_if_claude_busy(z, tz, kind):
     WAITED.add((tz, kind))
     rows = sent_today(z, tz) or []
     now_ms = time.time() * 1000
-    real = [m for m in rows if not re.match(r"^\[(copy|test|draft)", m["subject"], re.I)]   # our own copies are not Claude
+    real = [m for m in rows if not re.match(r"^\[(copy|test|draft)", m["subject"], re.I) and not MANUAL_RE.search(m["subject"])]   # our own copies are not Claude
     if any(any(k.lower() in m["subject"].lower() for k in MARK[kind]) and now_ms - m["time"] < 20 * 60000 for m in real):
         print("Claude is still sending – waiting 15 minutes before checking again")
         time.sleep(900)
@@ -88,7 +89,7 @@ def already_in_sent(z, tz, kind, who):
         return True          # cannot check -> safer to skip than to send twice
     for m in rows:
         sub = m["subject"]
-        if re.match(r"^(re|fwd?):|^\[(copy|test)", sub, re.I):
+        if re.match(r"^(re|fwd?):|^\[(copy|test)", sub, re.I) or MANUAL_RE.search(sub):   # a dashboard send never replaces the daily one
             continue
         if any(k.lower() in sub.lower() for k in MARK[kind]) and (not who or who.lower() in sub.lower()):
             return True
@@ -111,6 +112,11 @@ def send(z, cfg, key, to, subject, html, cc=None, args=None, tz="Asia/Kolkata", 
     if args and args.dry:
         print("DRY:", logkey(key)); return "dry"
     copy = bool(args and getattr(args, "copy", False))
+    man = getattr(args, "manual", None)
+    if man and not man.wants(key):
+        return "skipped"                   # the dashboard asked for another email of this run
+    if man and not copy:
+        return man.send(z, cfg, key, to, subject, html, cc, tz, logkey(key))
     if copy:
         subject = "[COPY] " + subject
         banner = (f'<div style="background:#E8F1FF;padding:10px 12px;font:13px Arial;border-bottom:2px solid #2563EB">'
@@ -119,6 +125,8 @@ def send(z, cfg, key, to, subject, html, cc=None, args=None, tz="Asia/Kolkata", 
         if S.already_sent("copy:" + key) and not args.force:
             print("Copy already sent today, skip:", logkey(key)); return "skipped"
         mid = z.send(cfg["test_to"], subject, minify(html), None)
+        if man:
+            man.done(); print("COPY SENT:", logkey(key)); return "copy"
         S.mark_sent("copy:" + key, {"to": cfg["test_to"], "subject": subject, "messageId": mid, "at": datetime.utcnow().isoformat()})
         print("COPY SENT:", logkey(key), mid); return "copy"
     if cfg["test_mode"]:
@@ -143,6 +151,8 @@ def draft_to_mannveer(z, cfg, key, to, cc, subject, html, args, tz, who):
     send it ONLY to Mannveer, marked DRAFT, so he can approve and forward it himself."""
     if args and args.dry:
         return send(z, cfg, key, to, subject, html, cc, args, tz, who)
+    if getattr(args, "manual", None):       # dashboard "Send": level 3+ still goes only to Mannveer
+        return args.manual.draft(z, cfg, key, to, cc, subject, html, tz, logkey(key))
     if cfg["test_mode"]:
         key = "test:" + key
     if S.already_sent(key + ":draft") and not (args and args.force):
@@ -272,6 +282,9 @@ def run_staff(args, cfg, z):
     """Normal day: everybody. RESULT DAY (runbook 12.9, settings result_day): the other branches as usual; the result
     branch only gets the manager notice in the morning and all its emails at the result time (settings send_at, 12:00 PM on 21 Dec 2026)."""
     office = args.office
+    if args.manual:                     # dashboard button: any time; the result-day branch keeps its own fixed time
+        h = RD.hold(cfg, office)
+        return staff_pass(args, cfg, z, skip_branch=h["branch"] if h else None)
     if not args.day and is_holiday_today(cfg, office):
         print("Holiday / Sunday – nothing sent"); return
     h = RD.hold(cfg, office)
@@ -413,7 +426,7 @@ def staff_pass(args, cfg, z, only_branch=None, skip_branch=None, result=None):
         if not r["present"]:
             if uid in carry_absent:
                 print("Absent on report day – target result goes out in a separate email now")
-                if not args.dry and not getattr(args, "copy", False) and not cfg["test_mode"]:
+                if not args.dry and not getattr(args, "copy", False) and not cfg["test_mode"] and not args.manual:
                     strike.setdefault(uid, dict(r["state"]))["deadline_carry"] = carry_absent[uid]; changed = True   # kept if the send fails
             else:
                 print("Absent on report day – no email")
@@ -511,7 +524,8 @@ def staff_pass(args, cfg, z, only_branch=None, skip_branch=None, result=None):
         S.save("strike_log.json", strike); S.save("strike_history.json", hist[-3000:])
     # Before the branch report, so the manager sees the absent people's result and warning too.
     try:
-        send_carried_results(args, cfg, z, office, users, strike, carry_absent)
+        if not args.manual:
+            send_carried_results(args, cfg, z, office, users, strike, carry_absent)
     except Exception as e:
         print("::warning::Target results for absent people skipped:", type(e).__name__, str(e)[:200])
     run_branch(args, cfg, z, office, day, results, att, attd, cg, DR, terms)
@@ -763,6 +777,9 @@ def run_branch(args, cfg, z, office, day, results, att, attd=None, cg=None, DR=N
     wd = lambda a, b: sum(1 for i in range((b - a).days + 1) if (a + timedelta(i)).weekday() != 6 and (a + timedelta(i)).isoformat() not in o.get("holidays", []))
     total, done_days = wd(first, last), wd(first, dd)
     left = max(0, total - done_days)
+    now_d = datetime.now(ZoneInfo(o["tz"])).date()                      # WARNING RISK = same rule as the 3 PM reminder (runbook 8.4)
+    lim_d = (now_d - timedelta(days=cfg["rules"]["overdue_days"])).isoformat()
+    fol = D.followups(z, cfg, office, day, [r["user"] for r in results.values()]) if results else None
     for br in sorted({r["user"]["branch"] for r in results.values()}):
         m = cfg["branch_managers"][br]
         rs = [r for r in results.values() if r["user"]["branch"] == br]
@@ -784,17 +801,24 @@ def run_branch(args, cfg, z, office, day, results, att, attd=None, cg=None, DR=N
             rows.append({"name": u["full_name"], "role": u["role"], "leads_in": len(f["leads_in"]), "contacted": len(f["leads_in"]) - sum(1 for l in r["pending"] if l["id"] in {x["id"] for x in f["leads_in"]}),
                          "calls": len(f["made"]), "notes": len(f["notes"]), "pending": len(r["pending"]), "overdue": len(f["open_tasks"]) + len(f["open_calls"]),
                          "converted": len(f["deals"]), "retained": len(f["retained"]), "mtd_retained": um, "status": st})
-            unc += [{"name": l["name"], "detail": f'{u["first_name"]} · arrived {l["created"].strftime("%d %b")}', "module": "Leads", "id": l["id"], "risk": True} for l in r["pending"][:5]]
-            ovl += [{"name": t.get("Subject", "Task"), "detail": f'{u["first_name"]} · due {t.get("Due_Date")}', "module": "Tasks", "id": t["id"], "risk": True} for t in f["open_tasks"][:3]]
+            unc += [{"name": l["name"], "detail": f'{u["first_name"]} · arrived {l["created"].strftime("%d %b")}', "module": "Leads", "id": l["id"], "risk": l["created"].astimezone(ZoneInfo(o["tz"])).date() < now_d} for l in r["pending"]]
+            ovl += [{"name": t.get("Subject") or "Task", "detail": f'{u["first_name"]} · due {t.get("Due_Date")}', "module": "Tasks", "id": t["id"], "risk": (t.get("Due_Date") or "9") <= lim_d} for t in f["open_tasks"]]
+            ovl += [{"name": (c.get("What_Id") or {}).get("name") or "Call", "detail": f'{u["first_name"]} · call planned {(c.get("Call_Start_Time") or "")[:10]}', "module": "Calls", "id": c["id"], "risk": (c.get("Call_Start_Time") or "9")[:10] <= lim_d} for c in f["open_calls"]]
         team = {k: sum(x[k] for x in rows) for k in ("leads_in", "contacted", "calls", "overdue", "converted")}
-        team.update(missed_calls=0, followups_done=sum(len(r["f"]["sched"]) for r in rs), followups_pending=0, meetings=0)
+        fu = None if fol is None else [fol[i] for i in ids]        # read live from Zoho (runbook 3); None = could not be read
+        team.update(missed_calls=None if fu is None else sum(len(x["missed"]) for x in fu), meetings=None if fu is None else sum(len(x["meetings"]) for x in fu),
+                    followups_done=None if fu is None else sum(x["done"] for x in fu), followups_pending=None if fu is None else sum(x["ahead"] for x in fu))
+        n_task, n_call = sum(len(r["f"]["open_tasks"]) for r in rs), sum(len(r["f"]["open_calls"]) for r in rs)
+        todo = [x for n, x in ((len(unc), f"<b>{len(unc)}</b> lead(s) with no call or note yet"),
+                               (n_task + n_call, f"<b>{n_task}</b> overdue task(s) and <b>{n_call}</b> overdue call(s)"),
+                               (team["missed_calls"] or 0, f"<b>{team['missed_calls']}</b> missed call(s) not returned")) if n]
         d = {"manager_first": m["first"], "branch": br.replace("_", " ").title(), "tz_label": o["tz_label"], "date_label": label(day),
              "month_label": dd.strftime("%B %Y"), "target": m["target"], "mtd_retained": mtd, "day_retained": dayr, "days_left": left,
              "needed_per_day": need, "on_pace": mtd >= m["target"] * done_days / max(1, total), "team": team, "rows": rows,
              "former": former_mtd,
              "retained_list": [{"name": x["Deal_Name"], "detail": x["Counselor_Owner"]["name"], "module": "Deals", "id": x["id"]} for x in mine if x["Date_Confirmation"] == day],
              "top": [x["name"] for x in sorted(rows, key=lambda x: -x["retained"])[:3] if x["retained"]],
-             "completed": [], "not_completed": [], "uncontacted": unc[:8], "overdue_list": ovl[:8], "at_risk_deals": [],
+             "completed": [], "not_completed": todo, "uncontacted": unc, "overdue_list": ovl, "at_risk_deals": [],
              "absent": [r["user"]["full_name"] for r in rs if not r["present"]],
              "actions": [f"Retain {need} per day to reach {m['target']} this month." if need else "Target reached – keep the pace.",
                          "Make sure every new lead is contacted within 24 hours."],
@@ -839,7 +863,7 @@ def run_branch(args, cfg, z, office, day, results, att, attd=None, cg=None, DR=N
 # ------------------------------------------------------------------ 3 PM REMINDER
 def run_reminder(args, cfg, z):
     office = args.office
-    if is_holiday_today(cfg, office):
+    if is_holiday_today(cfg, office) and not args.manual:
         print("Holiday – nothing sent"); return
     o = cfg["offices"][office]; tz = o["tz"]
     now = datetime.now(ZoneInfo(tz)); today = now.date().isoformat()
@@ -848,6 +872,7 @@ def run_reminder(args, cfg, z):
     gone = {k for k, v in S.load("strike_log.json", {}).items() if (v or {}).get("terminated")}
     users = [u for u in users if u["id"] not in gone]           # runbook 12.9
     facts = D.collect(z, cfg, office, today, users)
+    fol = D.followups(z, cfg, office, today, users)
     log = S.load("three_pm_log.json", {})
     log.setdefault(today, {}).setdefault(office, {})
     ltz = ZoneInfo(tz)
@@ -865,11 +890,12 @@ def run_reminder(args, cfg, z):
                    "risk": (not grace) and (t.get("Due_Date") or "9") <= limit} for t in f["open_tasks"]]
         ocalls = [{"name": (c.get("What_Id") or {}).get("name", "Call"), "detail": f'scheduled {(c.get("Call_Start_Time") or "")[:10]}', "module": "Calls", "id": c["id"],
                    "risk": (not grace) and (c.get("Call_Start_Time") or "9")[:10] <= limit} for c in f["open_calls"]]
+        x3 = (fol or {}).get(uid) or {"due": [], "meetings": [], "missed": []}
         d = {"user_id": uid, "full_name": u["full_name"], "first_name": u["first_name"], "email": u["email"], "office": office, "tz": o["tz_label"],
-             "time_label": f'3:00 PM {o["tz_label"]}', "date_label": label(today), "grace": grace, "grace_until": cfg.get("grace_until", {}).get(uid, ""),
-             "counts": {"pending_leads": len(items), "overdue_calls": len(ocalls), "overdue_tasks": len(otasks), "due_today": 0, "meetings": 0, "missed_calls": 0},
+             "time_label": (now.strftime("%I:%M %p").lstrip("0") if args.manual else "3:00 PM") + f' {o["tz_label"]}', "followups_ok": fol is not None, "date_label": label(today), "grace": grace, "grace_until": cfg.get("grace_until", {}).get(uid, ""),
+             "counts": {"pending_leads": len(items), "overdue_calls": len(ocalls), "overdue_tasks": len(otasks), "due_today": len(x3["due"]), "meetings": len(x3["meetings"]), "missed_calls": len(x3["missed"])},
              "risk_count": sum(1 for x in items + otasks + ocalls if x["risk"]), "leads": items[:15], "overdue_calls": ocalls[:10], "overdue_tasks": otasks[:10],
-             "due_today": [], "missed_calls": [], "meetings": [], "backlog_count": 0, "backlog": []}
+             "due_today": x3["due"], "missed_calls": x3["missed"], "meetings": x3["meetings"], "backlog_count": 0, "backlog": []}
         html = EX.reminder_email(d)
         warn = ('<div style="background:#FDF2F2;border-left:5px solid #C8102E;padding:12px;font:bold 13px Arial;color:#C8102E">'
                 'Everything listed below must be cleared TODAY. Any item from this reminder that is still not done at the end of today '
@@ -879,6 +905,8 @@ def run_reminder(args, cfg, z):
         what = send(z, cfg, f"reminder:{office}:{today}:{uid}", u["email"], f'Pending Activities – 3 PM Reminder – {u["full_name"]} – {label(today)}', html, cc, args, tz, u["full_name"])
         if what == "sent":      # people Claude reminded are rebuilt next morning from the 3 PM rule (runbook 4b)
             log[today][office][uid] = [x["id"] for x in items + otasks + ocalls]
+    if args.manual:
+        return
     if not args.dry and not getattr(args, 'copy', False):
         keep = sorted(log)[-14:]
         S.save("three_pm_log.json", {k: log[k] for k in keep})
@@ -890,7 +918,7 @@ def run_reminder(args, cfg, z):
 # ------------------------------------------------------------------ 7 AM PREVIEW
 def run_preview(args, cfg, z):
     office = "india"
-    if is_holiday_today(cfg, office):
+    if is_holiday_today(cfg, office) and not args.manual:
         print("Holiday – no preview"); return
     o = cfg["offices"][office]
     day = args.day or D.report_day(cfg, office)
@@ -923,7 +951,7 @@ def run_preview(args, cfg, z):
             rem.append({"name": u["full_name"], "branch": br, "note": note, "items": its})
         else:
             other.append(f'{u["full_name"]} – {lab.lower()}')
-    html = EX.preview_email({"date_label": label(day), "send_label": "~9:44 AM IST", "warn": warn, "rem": rem, "other": other})
+    html = EX.preview_email({"date_label": label(day), "send_label": "9:30 AM IST", "warn": warn, "rem": rem, "other": other})
     send(z, cfg, f"preview:{day}", cfg["test_to"], f"Warning preview – India – report day {label(day)}", html, None, args, o["tz"], "India")
 
 # ------------------------------------------------------------------ 6 PM PT BOSS REPORT
@@ -1062,7 +1090,7 @@ def run_boss(args, cfg, z):
         import time
         sent = z.sent_since(int((time.time() - 86400) * 1000))
         tot["warn"] = sum(1 for m in sent if re.search(r"(WARNING \d|FINAL WARNING).*Daily CRM Report|(WARNING \d|FINAL WARNING).*Your Week", HT.unescape(m["subject"]))
-                          and not re.match(r"^\[(copy|test|draft)", HT.unescape(m["subject"]), re.I))
+                          and not re.match(r"^\[(copy|test|draft)", HT.unescape(m["subject"]), re.I) and not MANUAL_RE.search(HT.unescape(m["subject"])))
     except Exception as e:
         print("Warning count skipped:", e); tot["warn"] = "–"
     focus = sorted(targets, key=lambda t: t["mtd"] / max(1, t["target"]))[0]
@@ -1088,6 +1116,7 @@ if __name__ == "__main__":
     ap.add_argument("--result-only", action="store_true", help="only the result-day emails (does nothing on other days)")
     ap.add_argument("--window", help="only run if local hour is in this range, e.g. 9-10 (for DST-safe cron)")
     args = ap.parse_args()
+    args.manual = None                  # set only by send_now.py (dashboard "Send" button)
     cfg = cfg_load()
     if args.phase and not (cfg["test_mode"] or args.dry):
         sys.exit("--phase is only for TEST_MODE=1 or --dry: real result emails always follow the clock")

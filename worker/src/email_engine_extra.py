@@ -40,11 +40,12 @@ def reminder_email(d):
     each item = {name, detail, module, id, risk}"""
     c = d["counts"]
     col = lambda v: RED if v else GREEN
+    live = d.get("followups_ok", True)          # False = these numbers could not be read from Zoho: leave them out
     body = kpis([(c["pending_leads"], "Leads to follow up", col(c["pending_leads"])),
                  (c["overdue_calls"], "Overdue calls", col(c["overdue_calls"])),
-                 (c["overdue_tasks"], "Overdue tasks", col(c["overdue_tasks"])),
-                 (c["missed_calls"], "Missed calls to return", col(c["missed_calls"])),
-                 (c["due_today"], "Due today, not done", AMBER if c["due_today"] else GREEN)])
+                 (c["overdue_tasks"], "Overdue tasks", col(c["overdue_tasks"]))]
+                + ([(c["missed_calls"], "Missed calls to return", col(c["missed_calls"])),
+                    (c["due_today"], "Due today, not done", AMBER if c["due_today"] else GREEN)] if live else []))
     rc = d.get("risk_count", 0)
     if d.get("grace"):
         box = alert(f'{badge("TRAINING PERIOD", "info")} &nbsp;<b>You are in your 5-day training period (until {E(d["grace_until"])}).</b><br>'
@@ -62,9 +63,9 @@ def reminder_email(d):
     body += block("🔥 Leads waiting for a call, note or scheduled call", d["leads"], ("Lead", "Source · Arrived"), 25, "Every new lead has been contacted.")
     body += block("📞 Overdue scheduled calls", d["overdue_calls"], ("Call", "Was due"), 15, "No overdue calls.")
     body += block("⏰ Overdue tasks", d["overdue_tasks"], ("Task", "Was due"), 15, "No overdue tasks.")
-    body += block("📲 Missed calls not returned", d["missed_calls"], ("Caller", "Missed at"), 15, "Every missed call has been returned.")
-    body += block("🗓 Calls, tasks and follow-ups due today", d["due_today"], ("Item", "Due"), 15, "Nothing else due today.")
-    body += block("🤝 Meetings today / pending", d["meetings"], ("Meeting", "Time"), 10, "No meetings booked in CRM today.")
+    if live: body += block("📲 Missed calls not returned", d["missed_calls"], ("Caller", "Missed at"), 15, "Every missed call has been returned.")
+    if live: body += block("🗓 Calls, tasks and follow-ups due today", d["due_today"], ("Item", "Due"), 15, "Nothing else due today.")
+    if live: body += block("🤝 Meetings today / pending", d["meetings"], ("Meeting", "Time"), 10, "No meetings booked in CRM today.")
     if d.get("backlog_count"):
         body += section(h(f"📦 Older backlog: {d['backlog_count']} lead(s) from before 20 Nov with no call or note", DEEP)
                         + f'<p style="margin:0 0 10px;font-size:13px;color:#374151;">These do not cause warnings, but please clear them when you have time.</p>'
@@ -116,9 +117,10 @@ def branch_email(d):
     # A
     body += section(h("A. Team performance") + numbered([
         f'Leads received: <b>{t["leads_in"]}</b> · contacted (call, note or scheduled call): <b>{t["contacted"]}</b>',
-        f'Calls completed: <b>{t["calls"]}</b> · missed calls not yet returned: <b>{t["missed_calls"]}</b>',
-        f'Follow-up tasks completed: <b>{t["followups_done"]}</b> · open and not yet due: <b>{t["followups_pending"]}</b> · overdue: <b>{t["overdue"]}</b>',
-        f'Converted to deals: <b>{t["converted"]}</b> · meetings in CRM: <b>{t["meetings"]}</b>']))
+        f'Calls completed: <b>{t["calls"]}</b>' + (f' · missed calls not yet returned: <b>{t["missed_calls"]}</b>' if t["missed_calls"] is not None else ""),
+        (f'Follow-up tasks completed: <b>{t["followups_done"]}</b> · open and not yet due: <b>{t["followups_pending"]}</b> · ' if t["followups_done"] is not None else "")
+        + f'overdue tasks and calls: <b>{t["overdue"]}</b>',
+        f'Converted to deals: <b>{t["converted"]}</b>' + (f' · meetings in CRM: <b>{t["meetings"]}</b>' if t["meetings"] is not None else "")]))
     # employee table – Contacted, Conv., Ret. hide on phones (class hm)
     heads = [("Leads", "hm"), ("Contacted", "hm"), ("Calls", ""), ("Pend.", ""), ("Over&shy;due", ""), ("Conv.", "hm"), ("Ret.", "hm"), ("MTD", "")]
     th = "".join(f'<td align="center" {f"class={c} " if c else ""}style="padding:8px 2px;font-weight:700;font-size:11px;">{x}</td>' for x, c in heads)
@@ -144,7 +146,7 @@ def branch_email(d):
     # C
     body += section(h("C. Activities not completed", RED) + (numbered(d["not_completed"]) if d.get("not_completed") else '<p style="margin:0;font-size:13px;">Everything was completed.</p>'))
     if d.get("uncontacted"):
-        body += section(h(f"Leads not contacted ({len(d['uncontacted'])})", RED) + risk_table(("Lead", "Counselor · Arrived"), d["uncontacted"][:8], max(0, len(d["uncontacted"]) - 8), compact=True))
+        body += section(h(f"Leads not contacted ({len(d['uncontacted'])})", RED) + risk_table(("Lead", "Counselor · Arrived"), sorted(d["uncontacted"], key=lambda x: not x.get("risk"))[:8], max(0, len(d["uncontacted"]) - 8), compact=True))
     if d.get("overdue_list"):
         ol = sorted(d["overdue_list"], key=lambda x: not x.get("risk"))
         body += section(h(f"Overdue calls and tasks ({len(ol)})", RED) + risk_table(("Item", "Counselor · Due"), ol[:8], max(0, len(ol) - 8), compact=True))

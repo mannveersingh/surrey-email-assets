@@ -399,6 +399,12 @@ Checked: Zoho's compose link (`mail.zoho.in/zm/#compose`) cannot be pre-filled, 
 Today's 5:15 PM run is started by hand from the Mac (Supabase was signed out in Chrome).
 **Open:** the live pg_cron job `email-backup-filing-evening` must be changed to `45 11 * * 1-6` (see Open items).
 
+**Then asked:** all templates must match Zoho exactly; every template in the dashboard Emails tab with a send button (to the team or himself, fresh data).
+**Found and fixed:** branch report + 3 PM reminder showed a fixed 0 for missed calls, meetings, due today and follow-ups not yet due; "follow-up tasks
+completed" was really scheduled calls; "Everything was completed" was shown although leads / tasks were open; lists were cut before counting;
+role list without Sales and Filings Coordinator; preview said 9:44 AM. Every email was built without sending and recounted from raw Zoho rows with separate code.
+**Built:** AGENTS §4d (send_now.py, send-now.yml, dashboard panel). Only Mannveer's login can send.
+
 ---
 
 ## Open items / reminders

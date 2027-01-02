@@ -344,6 +344,8 @@ def run(args, cfg, z, send, label, mode):
         for uid, d in data.items():
             u = d["user"]
             # Mannveer 13 Dec: every officer gets the email, also without check-in / check-out (the email asks why)
+            if getattr(args, "manual", None):
+                d["time_label"] = datetime.now(ZoneInfo(tz)).strftime("%I:%M %p").lstrip("0")
             html = FE.filing_email(d)
             if mode == "daily":
                 key, subj = f"filing:{d['report_day']}:{uid}", f"Filing Daily Report – {u['full_name']} – {label(d['report_day'])}"
@@ -373,7 +375,7 @@ def run(args, cfg, z, send, label, mode):
             sent += res in ("sent", "test", "copy")
     finally:
         cfg["test_mode"] = saved_tm
-    if not args.dry and not getattr(args, "copy", False) and log:
+    if not args.dry and not getattr(args, "copy", False) and not getattr(args, "manual", None) and log:
         S.save("filing_log.json", dict(sorted(log.items())[-60:]))
     # Actions logs of this public repo are public: counts only, never amounts, names or phone numbers
     print(f"Filing {mode}: {sent} email(s) ({'LIVE' if live and not saved_tm else 'TEST – Mannveer only'})")

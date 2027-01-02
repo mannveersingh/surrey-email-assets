@@ -1,0 +1,40 @@
+name: Send now (dashboard button)
+
+# Started ONLY by the dashboard (Emails page → Send). Input = the id of a private request in Supabase worker_state
+# (`send_now:<id>`); which email and to whom is never shown in this public log. Code: worker/src/send_now.py.
+# No `concurrency` group on purpose: a shared group could cancel a waiting daily run. Dashboard sends write no shared state.
+run-name: "dashboard send"
+
+on:
+  workflow_dispatch:
+    inputs:
+      request: {description: "request id made by the dashboard", required: true}
+
+permissions:
+  contents: read
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults: {run: {working-directory: worker}}
+    env:
+      SUPABASE_URL: ${{ vars.SUPABASE_URL || 'https://pjwuyoyaniobllmtulbh.supabase.co' }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      KIRO_API_KEY: ${{ secrets.KIRO_API_KEY }}
+      TEST_MODE: ${{ vars.TEST_MODE || '1' }}
+      PYTHONUNBUFFERED: "1"
+      REQUEST: ${{ inputs.request }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: {python-version: "3.12"}
+      - run: pip install -r requirements.txt
+      - name: Install Kiro (AI writer for the personal text)
+        if: env.KIRO_API_KEY != ''
+        continue-on-error: true
+        run: |
+          curl -fsSL https://cli.kiro.dev/install | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Send
+        run: python src/send_now.py --request "$REQUEST"

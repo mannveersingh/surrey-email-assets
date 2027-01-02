@@ -215,6 +215,16 @@ the real To/CC), even when TEST_MODE=0. Mannveer switches to `true` himself when
   never block a real send. Head email subject: "Filing Head Daily Report – Team Performance & Actions – <date>".
   Caseworker list = Office_Location Ludhiana/Karnal only (Canada never listed).
 
+## 4d. Dashboard "Send an email" (2 Jan 2027, Mannveer)
+Dashboard → Emails → **Send an email**: every template with "Send to me" / "Send to team" (or one person), any time, fresh Zoho data.
+Flow: `/api/send-email` (S-dashboard; only mannveer@surreyic.com may send) → private row `worker_state` `send_now:<id>` → workflow
+`send-now.yml` → `worker/src/send_now.py` → progress written back to the same row. The public log shows only "dashboard send".
+- It **never** saves warning levels, 3 PM log, filing log or sent log, and never blocks the daily email (subject ends with
+  " – Updated 5:20 PM"; `run.MANUAL_RE` ignores those in the Sent-folder check). `send()` returns `resent`, never `sent` – keep it that way.
+- Level 3+ still only goes to Mannveer as a draft. Result-day and termination emails cannot be sent from here.
+- New template = add it in `send_now.TEMPLATES` **and** S-dashboard `apps/web/lib/emailTemplates.ts` (same key).
+- A request is used once and expires after 30 minutes. No `concurrency` group in send-now.yml on purpose (it could cancel a waiting daily run).
+
 ## 4c. MARKETING team daily lead report (since 17 Dec 2026 – `worker/src/marketing.py`, template `marketing_engine.py`)
 To Reema + Rakesh (Marketing Department), no CC (Boota removed 17 Dec) (`settings.yaml → marketing`). **LIVE since 17 Dec 2026** (`marketing.live: true`; false = TEST, Mannveer only). Sunday job `marketing-data` (pg_cron `email-backup-marketing-data` `1 4 * * 0`) saves Saturday's data for the dashboard, no email. History: manual run with `day=2026-11-01:2026-12-15` + dry → builds/saves every day, never emails. "Leads with team" = new leads of the day now owned by the team. Section "Suggested for the best leads": top 3 per branch, 5+ calls, ≥50% with a proper note (20+ chars, call or lead note same day), no warning; score 40% notes + 40% ROI + 20% calls.
 Job `marketing` (pg_cron `email-backup-marketing` `1 4 * * 1-6` = 9:31 AM IST; queues behind the 9:30 India staff run),
