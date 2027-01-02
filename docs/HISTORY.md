@@ -393,12 +393,19 @@ sends from the person's own mailbox (only @surreyic.com / .ca; receiver fixed in
 Checked: Zoho's compose link (`mail.zoho.in/zm/#compose`) cannot be pre-filled, so automatic sending uses Zoho sign-in; by hand = copy + open Zoho Mail.
 **Open:** he creates the Zoho "Server-based Application" client and puts its 2 keys in Vercel (`Questionnaire/README.md`), then one real test.
 
+## Session 2 Jan 2027 – Filing Evening Summary at 5:15 PM, CC Ratika
+**Asked (Mannveer):** send the Filing Evening Summary at 5:15 PM IST (was 5:50 PM), CC the Ludhiana branch manager, starting today.
+**Done:** `filing.evening_cc` in settings.yaml, watchdog slot 17:15, `supabase/email_triggers.sql` and AGENTS updated; dry run clean.
+Today's 5:15 PM run is started by hand from the Mac (Supabase was signed out in Chrome).
+**Open:** the live pg_cron job `email-backup-filing-evening` must be changed to `45 11 * * 1-6` (see Open items).
+
 ---
 
 ## Open items / reminders
 
 | When | What |
 |---|---|
+| Before Mon 4 Jan 2027, 5:15 PM IST | Supabase signed in → run the `email-backup-filing-evening` line of `supabase/email_triggers.sql` (`45 11 * * 1-6`). Until then the email goes out at 5:50 PM (CC already works). |
 | Mon 21 Dec 2026, before 10 AM | Filing target period 11–20 Dec has ended and no new period exists yet – set the next period in dashboard tab **Filing targets** (else only the ₹66,000 daily fallback, no period card). (`filing.live` is already true since 14 Dec.) |
 | Any time | Claude.ai email tasks are PAUSED (11 Dec) and GitHub is the main sender. The 14 Dec switch-back was switched off. If Mannveer turns the Claude tasks on again, run PART B of `supabase/claude_off_mode.sql` first. |
 | Only if Claude tasks are switched back on | Mannveer uploads the new runbook **and both engine files** (`surrey-daily-email-runbook.md`, `surrey-email-engine.py`, `surrey-email-engine-extra.py` in the repo root = copies of docs/RUNBOOK.md and worker/src/email_engine*.py) to the Claude.ai project, so Claude runs follow 12.8 for the 20 Dec result. |
