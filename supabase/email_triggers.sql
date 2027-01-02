@@ -55,7 +55,7 @@ select cron.schedule('email-backup-boss-2',         '30 3 * * 0,2-6', $$select p
 -- India filing department (13 Dec 2026): 10:00 AM IST report + 4:00 PM IST reminder (AGENTS.md §4b)
 select cron.schedule('email-backup-filing',         '30 4 * * 1-6',   $$select public.dispatch_email_workflow('backup-emails.yml', '{"job":"filing"}')$$);
 select cron.schedule('email-backup-filing-4pm',     '30 10 * * 1-6',  $$select public.dispatch_email_workflow('backup-emails.yml', '{"job":"filing-4pm"}')$$);
-select cron.schedule('email-backup-filing-evening', '20 12 * * 1-6',  $$select public.dispatch_email_workflow('backup-emails.yml', '{"job":"filing-evening"}')$$);   -- 5:50 PM IST, Charan
+select cron.schedule('email-backup-filing-evening', '45 11 * * 1-6',  $$select public.dispatch_email_workflow('backup-emails.yml', '{"job":"filing-evening"}')$$);   -- 5:15 PM IST, Charan, CC Ratika
 
 -- Marketing team daily lead report (17 Dec 2026): 9:31 AM IST, queues behind the 9:30 India staff run
 select cron.schedule('email-backup-marketing',      '1 4 * * 1-6',    $$select public.dispatch_email_workflow('backup-emails.yml', '{"job":"marketing"}')$$);

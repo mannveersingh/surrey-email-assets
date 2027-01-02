@@ -4,7 +4,7 @@
    team result for the report day (collected vs daily target, target-period progress, 24-hour stage misses, check-in /
    check-out), who needs extra effort, warnings (misses not cleared after the 4 PM reminder), the deals from Ludhiana and
    Karnal that are RETAINED but still have NO caseworker (stage before "Caseworker Assigned"), and team issues + solutions.
-2. 5:50 PM IST (`run.py filingevening`): the day's summary in the exact WhatsApp format Charan sends to the boss
+2. 5:15 PM IST (`run.py filingevening`): the day's summary in the exact WhatsApp format Charan sends to the boss
    (copy–paste ready), plus the deal list behind every number.
 
 Rules (same as the officer emails, see filing.py): collected = confirmed Second Payment (₹) by deal Owner on its
@@ -202,7 +202,7 @@ def head_email(cfg, data, un, warn):
     return _fit(shell("Filing Head Daily Report", f'{E(nm)} – Filing Head, India · {E(any_d["date_label"])}', body))
 
 
-# ------------------------------------------------------------------ 5:50 PM evening summary
+# ------------------------------------------------------------------ 5:15 PM evening summary
 def evening_text(rows, total, nfiles):
     """Exactly the WhatsApp format Charan sends to the boss."""
     lines = ["Good Evening, Sir", "", f"Today Received Payment - {inr(total).replace('₹', '')}", f"Total Submitted File - {nfiles}", ""]
@@ -272,7 +272,7 @@ def run_evening(args, cfg, z, send, label):
     cfg["test_mode"] = saved or not live
     try:
         res = send(z, cfg, f"filingevening:{day}:head", cfg["filing"]["head"], f"Filing Evening Summary – {label(day)}", html,
-                   None, args, tz, cfg["filing"].get("head_name") or "Charan")
+                   cfg["filing"].get("evening_cc") or None, args, tz, cfg["filing"].get("head_name") or "Charan")
     finally:
         cfg["test_mode"] = saved
     print(f"Filing evening summary: {res}")

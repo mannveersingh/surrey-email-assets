@@ -46,7 +46,7 @@ SLOTS = {
     "boss":         ("canada", "18:00", (18, 22), "mon-sat"),
     "filing":       ("india",  "10:00", (9, 13),  "mon-sat"),   # filing officers + Charan team report (14 Dec)
     "filing-4pm":   ("india",  "16:00", (15, 18), "mon-sat"),
-    "filing-evening": ("india", "17:50", (17, 19), "mon-sat"),
+    "filing-evening": ("india", "17:15", (17, 19), "mon-sat"),
     "marketing":    ("india",  "09:31", (9, 13),  "mon-sat"),   # marketing team lead report (17 Dec)
 }
 SCHEDULE_JOB = {  # GitHub fallback cron lines of backup-emails.yml -> job

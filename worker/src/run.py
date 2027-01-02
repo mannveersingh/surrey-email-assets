@@ -1108,7 +1108,7 @@ if __name__ == "__main__":
     if args.mode == "marketing":                     # marketing team daily lead report (worker/src/marketing.py), job=marketing
         import marketing as MK
         MK.run(args, cfg, z, send, label)
-    elif args.mode == "filingevening":                 # 5:50 PM summary for the filing head (worker/src/filing_head.py)
+    elif args.mode == "filingevening":                 # 5:15 PM summary for the filing head (worker/src/filing_head.py)
         import filing_head as FH
         FH.run_evening(args, cfg, z, send, label)
     elif args.mode in ("filing", "filing4pm"):        # India filing department (worker/src/filing.py)

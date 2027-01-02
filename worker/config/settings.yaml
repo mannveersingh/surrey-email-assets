@@ -142,9 +142,10 @@ occasions:                  # date: greeting (add more any time)
 filing:
   live: true                       # LIVE since 14 Dec 2026 (Mannveer). false = every filing email goes ONLY to Mannveer as [TEST]
   cc: "charan@surreyic.ca,ratika@surreyic.ca"   # Mannveer 13 Dec: CC Charan + Ratika
-  head: "charan@surreyic.ca"       # filing head (Charan): 10 AM team report + 5:50 PM WhatsApp summary (14 Dec)
+  head: "charan@surreyic.ca"       # filing head (Charan): 10 AM team report + 5:15 PM WhatsApp summary (5:50 PM until 1 Jan 2027)
   head_name: "Charnjeet Kaur"      # full name as in Zoho CRM (Mannveer 14 Dec: use her full name)
-  head_cc: "ratika@surreyic.ca"    # Ludhiana branch manager, CC on the 10 AM team report only
+  head_cc: "ratika@surreyic.ca"    # Ludhiana branch manager, CC on the 10 AM team report
+  evening_cc: "ratika@surreyic.ca" # Ludhiana branch manager, CC on the 5:15 PM evening summary (Mannveer 2 Jan 2027)
   members:                         # Zoho CRM user ids (deal Owner = filing officer)
     "1126240000001780001": "bavneet@surreyic.ca"      # Bavneet Kaur
     "1126240000002033001": "charu@surreyic.ca"        # Charu

@@ -77,7 +77,7 @@ add a section to it at the end of every session.
 | **Filing daily report – India** (§4b) | each filing officer, CC charan@surreyic.ca + ratika@surreyic.ca | – (GitHub only) | 10:00 AM IST (`job=filing`) | – |
 | **Filing 4 PM reminder – India** (§4b) | each filing officer, CC charan@surreyic.ca + ratika@surreyic.ca | – (GitHub only) | 4:00 PM IST (`job=filing-4pm`) | – |
 | **Filing Team Report – Charnjeet Kaur (filing head)** (§4b) | charan@surreyic.ca, CC ratika@surreyic.ca | – | 10:00 AM IST (same `filing` run) | – |
-| **Filing Evening Summary (WhatsApp format)** (§4b) | charan@surreyic.ca | – | 5:50 PM IST (`job=filing-evening`) | – |
+| **Filing Evening Summary (WhatsApp format)** (§4b) | charan@surreyic.ca, CC ratika@surreyic.ca | – | 5:15 PM IST (`job=filing-evening`) | – |
 | **Daily Sales Team Lead Report – Marketing** (§4c) | reema@surreyic.ca, rakesh@surreyic.ca (no CC) | – | 9:31 AM IST (`job=marketing`) | – |
 
 Claude.ai task IDs: India 9:30 `trig_01HbcbTNbaHUjJXHrJQCUXMT` · Canada 9:30 `trig_01SnPriXuiu5cMZ12dUm85T8` ·
@@ -204,7 +204,7 @@ the real To/CC), even when TEST_MODE=0. Mannveer switches to `true` himself when
 - **Filing head = Charnjeet Kaur** (`filing.head`, `head_name`, CC `head_cc` = Ludhiana BM Ratika) – `worker/src/filing_head.py`:
   10 AM team report (scoreboard incl. check-in/out, warnings, who needs extra effort, **retained Ludhiana/Karnal deals with
   no caseworker** = `Office_Location` + `Retained='Yes'` + stage before Caseworker Assigned, issues + solutions) and the
-  **5:50 PM WhatsApp summary** (`run.py filingevening`, pg_cron `email-backup-filing-evening` `20 12 * * 1-6`): exact boss
+  **5:15 PM WhatsApp summary** (5:50 PM until 1 Jan 2027; CC `evening_cc` = Ratika) (`run.py filingevening`, pg_cron `email-backup-filing-evening` `45 11 * * 1-6`): exact boss
   format "Good Evening, Sir / Today Received Payment / Total Submitted File / <Name> Payment – / File –" (order Lovepreet,
   Charu, Nisha, Priya, Bavneet, Vaishali). Files = Stage changed to "File Submitted." that day (Zoho timeline).
 - Phone: filing emails pass `filing_engine._fit()` (smaller side padding + KPI font) and fit 360 px in all 6 weekly looks
