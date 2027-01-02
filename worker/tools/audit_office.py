@@ -1,5 +1,6 @@
 from audit_lib import *
-def parts(office,ts):
+def parts(office,ts,day=None):
+    if day: D.report_day=lambda *a,**k: day
     import writer
     writer.write=lambda cfg,f:{x["user_id"]:writer._fallback(x) for x in f}      # words only, no numbers
     for t in ts:
@@ -24,12 +25,13 @@ def check(office):
         if n=="staff_email" and t==office+"_staff" and d["user_id"] not in seen:
             u=d["user_id"]; seen.add(u); nm=d["full_name"]; r=R.user(u)
             for k,v in r.items(): eq(f"staff {nm} {k}",d["kpis"][k],v)
-            eq(f"staff {nm} overdue",d["kpis"]["overdue"],O["late"][u]+O["calls"][u]); eq(f"staff {nm} pending",len(d["pending"]),O["pend"][u])
+            eq(f"staff {nm} overdue",d["kpis"]["overdue"],O["late"][u]+O["calls"][u]); eq(f"staff {nm} pending",len(d["pending"]),O["pend"][u]); explain(z,nm,u,[x["id"] for x in d["pending"]],BUILT[t])
             if d.get("progress"): eq(f"staff {nm} month",d["progress"]["my_mtd"],R.mtd({u}))
             eq(f"staff {nm} email",True,any(m["to"]==(allu[u].get("email") or "").lower() and nm in m["subject"] for m in mails))
             eq(f"staff {nm} checkedin",bool((d.get("attendance") or {}).get("first_in")),(people.get(allu[u]["email"].lower()) or {}).get("FirstIn") not in (None,"","-"))
         if n=="reminder_email":
             u=d["user_id"]; nm=d["full_name"]; c=d["counts"]
+            if c["pending_leads"]<=15: explain(z,nm,u,[x["id"] for x in d["leads"]],BUILT[t])
             eq(f"3pm {nm} leads",c["pending_leads"],O["pend"][u]); eq(f"3pm {nm} tasks",c["overdue_tasks"],O["late"][u]); eq(f"3pm {nm} calls",c["overdue_calls"],O["calls"][u])
             eq(f"3pm {nm} due tasks",sum(1 for x in d["due_today"] if x["module"]=="Tasks"),O["today"][u])
         if n=="branch_email" and t.startswith("branch_") and t.split("_")[1]==d["branch"].lower().split()[0]:
