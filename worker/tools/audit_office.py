@@ -1,4 +1,7 @@
 from audit_lib import *
+import audit_lib
+class _P(dict):
+    pass
 def parts(office,ts,day=None):
     if day: D.report_day=lambda *a,**k: day
     import writer
@@ -16,7 +19,7 @@ def go(office,brs):
     except BaseException: out.append(traceback.format_exc()[-1500:])
     finish()
 def check(office):
-    cfg,z=base(); day=D.report_day(cfg,office); T.use_day(cfg,day); R=Raw(cfg,z,office,day); O=open_state(cfg,z,office)
+    cfg,z=base(); day=D.report_day(cfg,office); T.use_day(cfg,day); R=Raw(cfg,z,office,day); O=open_state(cfg,z,office); global PIDS; PIDS=audit_lib.PIDS
     allu={u["id"]:u for u in z.users("AllUsers")}; roles=cfg["offices"][office]["roles"]; oos=set(cfg["out_of_scope_users"])
     act={i for i,u in allu.items() if (u.get("role") or {}).get("id") in roles and i not in oos and u.get("status")=="active"}
     people=z.attendance(day)
@@ -42,6 +45,6 @@ def check(office):
             eq(f"{b} month",d["mtd_retained"],R.mtd(every)); eq(f"{b} day",d["day_retained"],sum(1 for x in R.ret if oid(x,"Counselor_Owner") in every and x["Date_Confirmation"]==day))
             for k,k2 in (("leads_in","leads_assigned"),("calls","calls_made"),("converted","converted")): eq(f"{b} {k}",t_[k],s(k2))
             eq(f"{b} tasks done",t_["followups_done"],sum(1 for x in R.closed if oid(x) in ids and x["Status"]=="Completed")); eq(f"{b} tasks ahead",t_["followups_pending"],sum(O["ahead"][i] for i in ids))
-            eq(f"{b} overdue",t_["overdue"],sum(O["late"][i]+O["calls"][i] for i in ids)); eq(f"{b} uncontacted",len(d["uncontacted"]),sum(O["pend"][i] for i in ids))
+            eq(f"{b} overdue",t_["overdue"],sum(O["late"][i]+O["calls"][i] for i in ids)); PIDS["_"]=set().union(*[PIDS[i] for i in ids]); explain(z,b,"_",[x["id"] for x in d["uncontacted"]],BUILT[t]); eq(f"{b} uncontacted",len(d["uncontacted"]),sum(O["pend"][i] for i in ids))
             eq(f"{b} missed",t_["missed_calls"],sum(1 for x in R.calls if oid(x) in ids and x["Call_Type"]=="Missed")); eq(f"{b} people",len(d["rows"]),len(ids)); eq(f"{b} target",d["target"],cfg["branch_managers"]["surrey_canada" if office=="canada" else b.lower()]["target"])
             out.append(f"info {b}: month {d['mtd_retained']}/{d['target']} day {d['day_retained']} team {t_}")

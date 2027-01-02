@@ -146,7 +146,7 @@ def branch_email(d):
     # C
     body += section(h("C. Activities not completed", RED) + (numbered(d["not_completed"]) if d.get("not_completed") else '<p style="margin:0;font-size:13px;">Everything was completed.</p>'))
     if d.get("uncontacted"):
-        body += section(h(f"Leads not contacted ({len(d['uncontacted'])})", RED) + risk_table(("Lead", "Counselor · Arrived"), d["uncontacted"][:8], max(0, len(d["uncontacted"]) - 8), compact=True))
+        body += section(h(f"Leads not contacted ({len(d['uncontacted'])})", RED) + risk_table(("Lead", "Counselor · Arrived"), sorted(d["uncontacted"], key=lambda x: not x.get("risk"))[:8], max(0, len(d["uncontacted"]) - 8), compact=True))
     if d.get("overdue_list"):
         ol = sorted(d["overdue_list"], key=lambda x: not x.get("risk"))
         body += section(h(f"Overdue calls and tasks ({len(ol)})", RED) + risk_table(("Item", "Counselor · Due"), ol[:8], max(0, len(ol) - 8), compact=True))

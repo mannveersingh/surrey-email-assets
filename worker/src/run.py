@@ -777,6 +777,8 @@ def run_branch(args, cfg, z, office, day, results, att, attd=None, cg=None, DR=N
     wd = lambda a, b: sum(1 for i in range((b - a).days + 1) if (a + timedelta(i)).weekday() != 6 and (a + timedelta(i)).isoformat() not in o.get("holidays", []))
     total, done_days = wd(first, last), wd(first, dd)
     left = max(0, total - done_days)
+    now_d = datetime.now(ZoneInfo(o["tz"])).date()                      # WARNING RISK = same rule as the 3 PM reminder (runbook 8.4)
+    lim_d = (now_d - timedelta(days=cfg["rules"]["overdue_days"])).isoformat()
     fol = D.followups(z, cfg, office, day, [r["user"] for r in results.values()]) if results else None
     for br in sorted({r["user"]["branch"] for r in results.values()}):
         m = cfg["branch_managers"][br]
@@ -799,9 +801,9 @@ def run_branch(args, cfg, z, office, day, results, att, attd=None, cg=None, DR=N
             rows.append({"name": u["full_name"], "role": u["role"], "leads_in": len(f["leads_in"]), "contacted": len(f["leads_in"]) - sum(1 for l in r["pending"] if l["id"] in {x["id"] for x in f["leads_in"]}),
                          "calls": len(f["made"]), "notes": len(f["notes"]), "pending": len(r["pending"]), "overdue": len(f["open_tasks"]) + len(f["open_calls"]),
                          "converted": len(f["deals"]), "retained": len(f["retained"]), "mtd_retained": um, "status": st})
-            unc += [{"name": l["name"], "detail": f'{u["first_name"]} · arrived {l["created"].strftime("%d %b")}', "module": "Leads", "id": l["id"], "risk": True} for l in r["pending"]]
-            ovl += [{"name": t.get("Subject") or "Task", "detail": f'{u["first_name"]} · due {t.get("Due_Date")}', "module": "Tasks", "id": t["id"], "risk": True} for t in f["open_tasks"]]
-            ovl += [{"name": (c.get("What_Id") or {}).get("name") or "Call", "detail": f'{u["first_name"]} · call planned {(c.get("Call_Start_Time") or "")[:10]}', "module": "Calls", "id": c["id"], "risk": True} for c in f["open_calls"]]
+            unc += [{"name": l["name"], "detail": f'{u["first_name"]} · arrived {l["created"].strftime("%d %b")}', "module": "Leads", "id": l["id"], "risk": l["created"].astimezone(ZoneInfo(o["tz"])).date() < now_d} for l in r["pending"]]
+            ovl += [{"name": t.get("Subject") or "Task", "detail": f'{u["first_name"]} · due {t.get("Due_Date")}', "module": "Tasks", "id": t["id"], "risk": (t.get("Due_Date") or "9") <= lim_d} for t in f["open_tasks"]]
+            ovl += [{"name": (c.get("What_Id") or {}).get("name") or "Call", "detail": f'{u["first_name"]} · call planned {(c.get("Call_Start_Time") or "")[:10]}', "module": "Calls", "id": c["id"], "risk": (c.get("Call_Start_Time") or "9")[:10] <= lim_d} for c in f["open_calls"]]
         team = {k: sum(x[k] for x in rows) for k in ("leads_in", "contacted", "calls", "overdue", "converted")}
         fu = None if fol is None else [fol[i] for i in ids]        # read live from Zoho (runbook 3); None = could not be read
         team.update(missed_calls=None if fu is None else sum(len(x["missed"]) for x in fu), meetings=None if fu is None else sum(len(x["meetings"]) for x in fu),
