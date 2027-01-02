@@ -1,4 +1,12 @@
 from audit_lib import *
+def parts(office,ts):
+    import writer
+    writer.write=lambda cfg,f:{x["user_id"]:writer._fallback(x) for x in f}      # words only, no numbers
+    for t in ts:
+        build(t,"me" if t=="preview" else "team")
+    try: check(office)
+    except BaseException: out.append(traceback.format_exc()[-1500:])
+    finish()
 def go(office,brs):
     for t in [f"{office}_staff",f"{office}_3pm"]: build(t)
     for b in brs: build("branch_"+b)

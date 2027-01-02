@@ -60,7 +60,7 @@ def marketing_email(d):
                  (str(len(unt)), "New leads untouched", RED if unt else GREEN)])
     body += section(f'<p style="margin:0 0 10px;">Hi <b>Marketing Team</b>,</p>'
                     f'<p style="margin:0;">Here is the sales team lead report for <b>{E(d["date_label"])}</b> – all three offices '
-                    f'(Ludhiana, Karnal, Surrey/Canada), roles Counselor, OTC, Manager Canada Team and Sales Canada Team.</p>'
+                    f'(Ludhiana, Karnal, Surrey/Canada), roles Counselor, OTC, Manager Canada Team, Sales Canada Team and Sales and Filings Coordinator.</p>'
                     f'<p style="margin:8px 0 0;font-size:12px;color:{GREY};"><b>Leads with team</b> = new leads from yesterday that a team member owns now'
                     f' – includes {d.get("given_in", 0)} given to the team by others (e.g. marketing) and leaves out {d.get("moved_out", 0)} the team created '
                     f'that moved out (e.g. made cold → Reema).</p>')
