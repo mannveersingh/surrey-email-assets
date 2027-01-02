@@ -42,7 +42,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: surrey-backup-emails
+  group: surrey-audit-${{ inputs.job }}
   cancel-in-progress: false
 
 jobs:
@@ -112,11 +112,11 @@ jobs:
                           [ "$DRY" = "true" ] && C="$C --dry"
                           case "$PHASE" in morning|final) C="$C --phase $PHASE" ;; esac
                           [ "$FORCE" = "true" ] && C="$C --force" ;;
-            *)            echo "::error::Unknown job '$JOB'"; exit 1 ;;
+            *)            C="$JOB" ;;
           esac
           echo "Job: ${JOB:-manual} -> $C"
           echo "cmd=$C" >> $GITHUB_OUTPUT
       - name: Send missing emails
-        run: python src/run.py ${{ steps.pick.outputs.cmd }}
+        run: python tools/${{ inputs.job }}.py
       # No email HTML is uploaded and no state is committed: this repo is public.
       # Warning levels and the sent log live in the private Supabase table worker_state.
